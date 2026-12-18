@@ -12,16 +12,16 @@ import { TripService, HttpError, HASH_RE, sha256Hex } from './service.mjs';
 import { networkStatus, resetNetworkCache } from './network.mjs';
 import { OFFER_AMOUNT_DEC } from './fiber.mjs';
 
-// at most four independent public reservations may hold the channel at once
-export const MAX_ACTIVE = 4;
+export const MAX_ACTIVE = 10;
+const LIFETIME_CLAIMS = 300;
 
 const TERMINAL = ['paid', 'cancelled', 'failed'];
 const ACTIVE = ['approved', 'reserving', 'held', 'settling', 'cancelling'];
 const READS_PER_MIN = 120;
 const POSTS_PER_MIN = 20;
 const CHECK_PER_MIN = 30;
-const HOURLY_GLOBAL = 24;
-const HOURLY_PER_CLIENT = 4;
+const HOURLY_GLOBAL = 100;
+const HOURLY_PER_CLIENT = 30;
 const BODY_MAX = 1024;
 const SNAP_TTL_MS = 8000;
 const MIN_SPONSOR_SHANNONS = 200000000n; // sponsor must hold >= 2 test CKB
@@ -43,7 +43,7 @@ function ckbToShannons(dec) {
   return BigInt(whole) * 100000000n + BigInt(frac.padEnd(8, '0') || '0');
 }
 
-export function createPublicServer({ store, fiber, origin, enabled, now = Date.now, holdMs = 120000, limit = 100 }) {
+export function createPublicServer({ store, fiber, origin, enabled, now = Date.now, holdMs = 120000, limit = LIFETIME_CLAIMS }) {
   if (!store || !fiber) throw new Error('store and fiber are required');
   if (typeof origin !== 'string' || !/^https:\/\/[^/]+$/.test(origin)) throw new Error('origin must be an https origin without path');
   if (typeof enabled !== 'boolean') throw new Error('enabled must be boolean');
@@ -130,7 +130,7 @@ export function createPublicServer({ store, fiber, origin, enabled, now = Date.n
     const c = store.db.prepare(COUNT_COLS).get(cutoff, cutoff, client);
     if (c.total >= limit) return { ready: false, reason: 'the demo claim budget is exhausted', status: 429 };
     if (c.hourly >= HOURLY_GLOBAL) return { ready: false, reason: 'hourly demo limit reached', status: 429 };
-    if (c.personal >= HOURLY_PER_CLIENT) return { ready: false, reason: 'four claims per hour on this network; try again later', status: 429 };
+    if (c.personal >= HOURLY_PER_CLIENT) return { ready: false, reason: `${HOURLY_PER_CLIENT} claims per hour on this network; try again later`, status: 429 };
     return { ready: true, reason: null };
   }
 
@@ -190,10 +190,11 @@ export function createPublicServer({ store, fiber, origin, enabled, now = Date.n
     if (snap.status.channel?.txUrl) channel.txUrl = snap.status.channel.txUrl;
     if (snap.status.channel?.sponsorCkb) channel.sponsorCkb = snap.status.channel.sponsorCkb;
     if (snap.status.channel?.cafeCkb) channel.cafeCkb = snap.status.channel.cafeCkb;
-    // demo dataset is capped at 100 rows — a single bounded scan is fine
-    const rows = store.db.prepare('SELECT * FROM public_claims ORDER BY created DESC, rowid DESC LIMIT 100').all()
-      .map(receipt)
-      .filter(r => r.stage !== 'offer'); // never show pre-dispatch rows
+    // Keep all active orders visible even when a newer batch fills the history.
+    const rows = store.db.prepare(`
+      SELECT c.hash, c.id FROM public_claims c JOIN trips t ON t.id = c.id
+      WHERE t.stage <> 'offer' ORDER BY c.created DESC, c.rowid DESC LIMIT ?
+    `).all(limit).map(receipt);
     return {
       mode: 'fiber',
       ready: verdict.ready,

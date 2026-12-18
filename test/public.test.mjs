@@ -53,7 +53,7 @@ class FakeFiber extends SimFiber {
   }
 }
 
-function fixture({ enabled = true, limit = 100, holdMs = 120000, store } = {}) {
+function fixture({ enabled = true, limit, holdMs = 120000, store } = {}) {
   store = store || new Store(':memory:');
   const fiber = new FakeFiber(store);
   const clock = { t: 1700000000000 };
@@ -180,33 +180,35 @@ test('unhealthy nodes, unready channel and low capacity all refuse to send', asy
   await close(server);
 });
 
-test('concurrent claims fill four slots; the fifth is refused with no dispatch', async () => {
+test('concurrent claims fill ten slots; the eleventh is refused with no dispatch', async () => {
   const { fiber, server } = fixture();
+  fiber.balanceSponsor = '0x77359400'; // 20 test CKB — 10th claim still meets the 11 CKB headroom
+  resetNetworkCache();
   const port = await listen(server);
-  const pairs = Array.from({ length: 5 }, (_, i) => ({
+  const pairs = Array.from({ length: 11 }, (_, i) => ({
     hash: hashOf(hex32()), cancelHash: hashOf(hex32()), ip: `203.0.113.${11 + i}`,
   }));
   const results = await Promise.all(pairs.map((p) => post(port, '/tarmachold/live/claim', { hash: p.hash, cancelHash: p.cancelHash }, p.ip)));
   const statuses = results.map((r) => r.status).sort();
-  assert.deepEqual(statuses, [200, 200, 200, 200, 409], `expected four winners one slot refusal: ${results.map((r) => r.raw).join(' / ')}`);
-  assert.equal(fiber.sendCalls, 4, 'exactly four payments dispatched');
+  assert.deepEqual(statuses, [...Array(10).fill(200), 409], `expected ten winners one slot refusal: ${results.map((r) => r.raw).join(' / ')}`);
+  assert.equal(fiber.sendCalls, 10, 'exactly ten payments dispatched');
 
   // identical retry by a winner: no extra dispatch, same receipt
   const winner = pairs[results.findIndex((r) => r.status === 200)];
   const retry = await post(port, '/tarmachold/live/claim', { hash: winner.hash, cancelHash: winner.cancelHash }, winner.ip);
   assert.equal(retry.status, 200);
-  assert.equal(fiber.sendCalls, 4, 'retry must not re-dispatch');
+  assert.equal(fiber.sendCalls, 10, 'retry must not re-dispatch');
 
   // same hash with a different cancelHash conflicts
   const conflict = await post(port, '/tarmachold/live/claim', { hash: winner.hash, cancelHash: hashOf(hex32()) }, winner.ip);
   assert.equal(conflict.status, 409);
-  assert.equal(fiber.sendCalls, 4);
+  assert.equal(fiber.sendCalls, 10);
 
-  // board shows four active and no free slot for a fresh client
+  // board shows ten active and no free slot for a fresh client
   const board = await get(port, '/tarmachold/live/board', '198.51.100.77');
   assert.equal(board.body.ready, false);
   assert.match(board.body.reason, /slots/);
-  assert.equal(board.body.active.length, 4);
+  assert.equal(board.body.active.length, 10);
   await close(server);
 });
 
@@ -287,7 +289,7 @@ test('correct cancel token cancels a held order; repeat is a no-op', async () =>
   await close(server);
 });
 
-test('expiry cancels the hold and frees the single active slot', async () => {
+test('expiry cancels the hold and frees its active slot', async () => {
   const { server, clock } = fixture({ holdMs: 60000 });
   const port = await listen(server);
   const { hash, receipt } = await makeClaim(port);
@@ -362,30 +364,58 @@ test('budget gates persist across restart with the same store', async () => {
   await close(second.server);
 });
 
-test('per-client hourly gate allows four then refuses the fifth', async () => {
+test('per-client hourly gate allows thirty then refuses the next, renewed after the hour', async () => {
   const f2 = fixture();
   const port2 = await listen(f2.server);
   const ip = '192.0.2.44';
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 30; i++) {
     const secret = hex32(); const token = hex32();
     const hash = hashOf(secret); const cancelHash = hashOf(token);
     const res = await post(port2, '/tarmachold/live/claim', { hash, cancelHash }, ip);
     assert.equal(res.status, 200, `claim ${i}: ${res.raw}`);
     const c = await post(port2, '/tarmachold/live/cancel', { hash, token }, ip);
     assert.equal(c.status, 200);
+    f2.clock.t += 60000; // stay under the in-memory posts-per-minute guard
   }
-  const fifth = await post(port2, '/tarmachold/live/claim', { hash: hashOf(hex32()), cancelHash: hashOf(hex32()) }, ip);
-  assert.equal(fifth.status, 429, fifth.raw);
+  const thirtyFirst = await post(port2, '/tarmachold/live/claim', { hash: hashOf(hex32()), cancelHash: hashOf(hex32()) }, ip);
+  assert.equal(thirtyFirst.status, 429, thirtyFirst.raw);
   // board reflects the per-client gate: exhausted client not ready, others ready
   const boardTired = await get(port2, '/tarmachold/live/board', ip);
   assert.equal(boardTired.body.ready, false);
-  assert.match(boardTired.body.reason, /four claims/);
+  assert.match(boardTired.body.reason, /30 claims/);
   const boardFresh = await get(port2, '/tarmachold/live/board', '198.51.100.3');
   assert.equal(boardFresh.body.ready, true, 'no active order and this client is under the cap');
   // a different client is unaffected (same hour, global cap not hit)
   const other = await post(port2, '/tarmachold/live/claim', { hash: hashOf(hex32()), cancelHash: hashOf(hex32()) }, '198.51.100.3');
   assert.equal(other.status, 200);
+  // once the first hour elapses the same client is ready again
+  f2.clock.t += 3600000;
+  const boardLater = await get(port2, '/tarmachold/live/board', ip);
+  assert.equal(boardLater.body.ready, true, 'per-client window renews after the hour');
   await close(f2.server);
+});
+
+test('hourly capacity renews but the 300-claim budget does not', async (t) => {
+  const { server, clock, fiber } = fixture();
+  const port = await listen(server);
+  t.after(() => close(server));
+  const probe = '192.0.2.222';
+  for (let hour = 0; hour < 3; hour++) {
+    for (let i = 0; i < 100; i++) {
+      const ip = `203.0.113.${i + 1}`;
+      const { hash, token } = await makeClaim(port, ip);
+      const cancelled = await post(port, '/tarmachold/live/cancel', { hash, token }, ip);
+      assert.equal(cancelled.body.receipt.stage, 'cancelled');
+    }
+    const board = await get(port, '/tarmachold/live/board', probe);
+    assert.match(board.body.reason, hour < 2 ? /hourly/ : /budget/);
+    assert.equal(board.body.history.length, 20);
+    const blocked = await post(port, '/tarmachold/live/claim', { hash: hex32(), cancelHash: hex32() }, probe);
+    assert.equal(blocked.status, 429);
+    assert.equal(fiber.sendCalls, (hour + 1) * 100);
+    clock.t += 3600000;
+    assert.equal((await get(port, '/tarmachold/live/board', probe)).body.ready, hour < 2);
+  }
 });
 
 test('overlapping orders suppress balance attribution but keep per-hash proof', async () => {
@@ -462,7 +492,7 @@ test('board shape is complete and recent rows omit private fields', async () => 
   assert.equal(b.channel.state, 'ready');
   assert.equal(typeof b.channel.sponsorCkb, 'string');
   assert.ok(b.channel.txUrl.startsWith('https://pudge.explorer.nervos.org/transaction/0x'));
-  assert.equal(b.ready, true); // one of four slots busy, ample balance — still open
+  assert.equal(b.ready, true); // one of ten slots busy, ample balance — still open
   assert.equal(b.reason, null);
   assert.ok(Array.isArray(b.active) && b.active.length === 1);
   assert.ok(Array.isArray(b.history) && b.history.length === 0);
