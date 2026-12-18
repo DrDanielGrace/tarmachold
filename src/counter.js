@@ -122,12 +122,12 @@ export function mountCounter(root, onScan, onAttempt = () => {}) {
         await video.play();
       } catch {
         stop();
-        showError('Camera unavailable — use the image upload instead.');
+        showError('Camera unavailable. Use the image upload instead.');
         return;
       }
       scanLoop();
     } catch {
-      if (mine === token) showError('Camera unavailable or permission denied — use the image upload instead.');
+      if (mine === token) showError('Camera unavailable or permission denied. Use the image upload instead.');
     }
   }
 

@@ -138,11 +138,20 @@ a.hiw-btn{display:flex;align-items:center}
 .live-footer{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding:22px 28px 30px;color:var(--muted);font-size:12.5px;border-top:1px solid #2A3E7A33;margin-top:30px}
 .live-footer a{color:#9FB4E8;text-decoration:none}
 .live-footer a:hover{color:var(--gold)}
-#info{max-width:560px;border:none;border-radius:20px;padding:0;background:var(--paper);color:var(--ink)}
-#info .dialog-inner{padding:26px 28px;position:relative}
-#info h2{margin-top:0;font-size:22px;letter-spacing:-0.02em}
-#info p{font-size:14px;line-height:1.6;color:#414B5C}
-#info code{background:#F0EBDD;border-radius:6px;padding:2px 6px;font-size:12.5px;word-break:break-all}
+#info{width:min(490px,calc(100% - 24px));max-height:90dvh;overflow:auto;border-radius:22px}
+#info::backdrop{background:#071126b5;backdrop-filter:blur(6px)}
+#info .decision-sky{padding:14px 52px 14px 24px}
+#info h2{font-size:clamp(21px,5vw,26px);letter-spacing:-.04em;line-height:1.13;margin:5px 0}
+#info .decision-close{display:grid;place-items:center;color:#fff}
+#info .decision-close:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.help-body{padding:20px 24px 22px;border-top:2px dashed #a9b9da;counter-reset:step}
+.help-body h3{font-size:16px;letter-spacing:-.02em;position:relative;margin:18px 0 4px 36px;counter-increment:step}
+.help-body h3:first-child{margin-top:0}
+.help-body h3:before{content:counter(step);position:absolute;left:-36px;top:-2px;width:25px;height:25px;display:grid;place-items:center;border-radius:50%;background:#e5ecff;color:#214395;font:600 13px 'IBM Plex Mono',monospace}
+.help-body p{font-size:14px;line-height:1.5;color:#394960;margin:5px 0 8px 36px}
+.help-body a{color:#2449a0;font-weight:700}
+.help-body small{display:block;border-top:1px solid #d9dee7;padding-top:12px;margin-top:16px;color:#53617b;font-size:12px;line-height:1.5}
+@media(max-width:400px){.help-body{padding:17px 15px}.help-body p{font-size:13px}}
 .dialog-close{position:absolute;top:14px;right:14px;border:none;background:none;font-size:22px;cursor:pointer;color:#57616F;line-height:1}
 main a{color:#9FB4E8}
 

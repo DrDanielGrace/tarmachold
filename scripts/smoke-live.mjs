@@ -408,6 +408,26 @@ try {
   const hp = await hctx.newPage();
   await hp.goto(BASE, { waitUntil: 'networkidle' });
   await hp.waitForSelector('button[data-action="claim"]', { timeout: 9000 });
+  await hp.click('[data-action=info]');
+  await hp.screenshot({path:'.data/help-new.png'});
+  await hp.keyboard.press('Escape');
+  const slides = await hctx.newPage();
+  const postCount = gw.state.posts;
+  await slides.goto(BASE+'?slides=1');
+  await slides.locator('.deck nav').waitFor();
+  for (const width of [390,1440]) {
+    await slides.setViewportSize({width,height:900});
+    await slides.reload({waitUntil:'networkidle'});
+    for(let n=1;n<=5;n++){
+      ok(`slide ${n} at ${width}`,await noXScroll(slides) && await slides.locator('.deck nav span').innerText()===`${n} / 5`);
+      await slides.screenshot({path:`.data/slides-${width}-${n}.png`,fullPage:true});
+      if(n<5) await slides.keyboard.press('ArrowRight');
+    }
+    await slides.click('.deck nav button:first-child');
+    ok('slide receipts link to public evidence',await slides.locator('.deck-pass a[href*="?proof="]').count()===2);
+  }
+  ok('presentation did not post',gw.state.posts===postCount);
+  await slides.close();
   const linkMetrics = await hp.evaluate(() => [...document.querySelectorAll('.live-top .hiw-btn')].map((el) => {
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();

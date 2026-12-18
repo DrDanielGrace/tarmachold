@@ -11,9 +11,11 @@ import './live.css';
 import QRCode from 'qrcode';
 import { wingMark, cafePack } from './art.js';
 import { flightHTML } from './flight.js';
+import { showSlides } from './slides.js';
 import { mountCounter } from './counter.js';
 
 const BASE = '/tarmachold/';
+const VIDEO = 'https://www.youtube.com/watch?v=kAq_Bt-UMHg';
 const params = new URLSearchParams(location.search);
 const proof = params.get('proof');
 const cafe = !proof && params.get('view') === 'cafe';
@@ -28,7 +30,7 @@ function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;'
 
 // exact shannons -> CKB decimal string, BigInt only
 function ckb(shannons) {
-  if (shannons == null) return '—';
+  if (shannons == null) return 'N/A';
   const v = BigInt(shannons);
   const whole = v / 100000000n;
   const frac = v % 100000000n;
@@ -42,13 +44,13 @@ function feeCkb(hexFee) {
 function watTime(iso, withSeconds = false) {
   try {
     return new Date(iso).toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit', ...(withSeconds ? { second: '2-digit' } : {}), timeZone: 'Africa/Lagos' }) + ' WAT';
-  } catch { return '—'; }
+  } catch { return 'N/A'; }
 }
 function watDateTime(iso) {
   try {
     const d = new Date(iso);
     return d.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' }) + ' ' + watTime(iso, true);
-  } catch { return '—'; }
+  } catch { return 'N/A'; }
 }
 
 function timeoutSignal(ms) {
@@ -67,7 +69,7 @@ async function request(path, body) {
       ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
     });
   } catch {
-    throw Object.assign(new Error('The network answer was lost — nothing is retried automatically.'), { status: 0, ambiguous: true });
+    throw Object.assign(new Error('The network answer was lost. Nothing is retried automatically.'), { status: 0, ambiguous: true });
   }
   let data = null;
   try { data = await res.json(); } catch { /* fall through */ }
@@ -185,20 +187,21 @@ function shell() {
       </div>
       <section id="activity"></section>`}
     </main>
-    <dialog id="info">
-      <div class="dialog-inner">
-        <button class="dialog-close" data-action="close-info" aria-label="Close">×</button>
-        <h2>How this demo works</h2>
-        <p><strong>A fictional trip, real testnet.</strong> CG Airlines and its Lagos–Abuja flight CG 218 are fictional. The pickup is staged. The payment is a real CKB testnet hold of exactly 1 test CKB — test tokens with no cash value, capped per hour. This is not compensation, insurance or a waiver of any rights.</p>
-        <p><strong>One click, one hold.</strong> Claiming reserves 1 test CKB for 2 minutes from CG Airlines for Gatehouse Cafe. Your browser creates a private release key and shares only its SHA-256 fingerprint. No login, no wallet, no cost to you.</p>
-        <p><strong>Pickup two ways.</strong> At the counter the cafe scans your QR on a second device — open <a id="cafe-url" target="_blank" rel="noopener noreferrer"></a> there — or you can confirm <strong>Release at counter</strong> on this phone after the pack is in front of you. The QR is the release key: anyone holding it can release the payment, so it stays hidden until pickup.</p>
-        <p><strong>Boarding first? Cancel.</strong> If boarding starts before pickup, cancel the hold instead — CG Airlines keeps the test CKB. Holds are also cancelled automatically after 2 minutes; cancellation is only confirmed when both nodes agree.</p>
-        <p><strong>Public receipts, private keys.</strong> Every order is visible by its public payment hash. The release key is sent at pickup, and the cancellation token only on cancellation. Neither appears on the public receipt.</p>
-      </div>
-    </dialog>
+    <dialog id="info" aria-labelledby="help-title">
+  <div class="decision-sky"><div><span class="gate-code">CG 218 &middot; GATE B4</span><h2 id="help-title">How to get your pack</h2></div>${cafePack(68)}
+  <button class="decision-close" data-action="close-info" type="button" aria-label="Close">&times;</button></div>
+  <div class="help-body">
+    <h3>Claim your coffee and puff-puff</h3>
+    <p>CG Airlines puts 1 test CKB on hold for two minutes. You don’t need a wallet or a kobo.</p>
+    <h3>At the counter</h3>
+    <p>Once your pack is ready, tap <strong>Release at counter</strong>, then <strong>Confirm pickup</strong>. That’s when the café gets paid.</p>
+    <p>Using two phones? Open the <a href="${BASE}?view=cafe" target="_blank" rel="noopener noreferrer">café scanner</a> on the other one. Keep your QR private. Anyone who scans it can release the payment.</p>
+    <h3>Boarding already?</h3>
+    <p>Cancel before pickup and head to your gate. If time runs out, we request cancellation for you.</p>
+    <small>The flight, airline and café are fictional. The payment runs on Fiber testnet. Test tokens have no cash value. This demo doesn’t affect your passenger rights.</small>
+  </div>
+</dialog>
     ${footerHTML()}`;
-  const cu = document.getElementById('cafe-url');
-  if (cu) { cu.href = `${location.origin}${BASE}?view=cafe`; cu.textContent = `${location.host}${BASE}?view=cafe`; }
   document.querySelector('[data-action="info"]')?.addEventListener('click', () => document.getElementById('info')?.showModal());
   document.querySelector('[data-action="close-info"]')?.addEventListener('click', () => document.getElementById('info')?.close());
   matchMedia('(max-width:760px)').addEventListener?.('change', () => {
@@ -213,7 +216,8 @@ function footerHTML() {
   return `
     <footer class="live-footer">
       <span>CG Airlines is fictional · Real CKB testnet · No cash value</span>
-      <a href="${BASE}TarmacHold-live.mp4" target="_blank" rel="noopener noreferrer">Watch the live pickup · 60s ↗</a>
+      <a href="${VIDEO}" target="_blank" rel="noopener noreferrer">Watch my demo ↗</a>
+      <a href="${BASE}?slides=1" target="_blank" rel="noopener noreferrer">View slides ↗</a>
       <a href="https://github.com/DrDanielGrace/tarmachold" target="_blank" rel="noopener noreferrer">Source ↗</a>
       <a href="https://github.com/DrDanielGrace/tarmachold/blob/main/JUDGES.md" target="_blank" rel="noopener noreferrer">Judge guide ↗</a>
     </footer>`;
@@ -247,7 +251,7 @@ function renderNetwork() {
     el.innerHTML = `
       <div class="net-card">
         <h3>Payment network</h3>
-        <p class="net-state">${state.boardError ? 'Channel unavailable — cannot reach the demo service.' : 'Checking the testnet nodes…'}</p>
+        <p class="net-state">${state.boardError ? 'Channel unavailable. The demo service cannot be reached.' : 'Checking the testnet nodes…'}</p>
       </div>`;
     return;
   }
@@ -257,11 +261,11 @@ function renderNetwork() {
     <div class="net-card">
       <h3>Payment network</h3>
       <div class="net-nodes">
-        <div class="net-node"><span class="node-dot sponsor"></span><span class="node-name">CG Airlines</span><span class="node-bal">${esc(b.channel.sponsorCkb ?? '—')}</span><span class="node-unit">test CKB</span></div>
+        <div class="net-node"><span class="node-dot sponsor"></span><span class="node-name">CG Airlines</span><span class="node-bal">${esc(b.channel.sponsorCkb ?? 'N/A')}</span><span class="node-unit">test CKB</span></div>
         <div class="net-link" aria-hidden="true"><span class="net-dash ${moved ? 'moved' : ''}"></span></div>
-        <div class="net-node"><span class="node-dot cafe"></span><span class="node-name">Gatehouse Cafe</span><span class="node-bal">${esc(b.channel.cafeCkb ?? '—')}</span><span class="node-unit">test CKB</span></div>
+        <div class="net-node"><span class="node-dot cafe"></span><span class="node-name">Gatehouse Cafe</span><span class="node-bal">${esc(b.channel.cafeCkb ?? 'N/A')}</span><span class="node-unit">test CKB</span></div>
       </div>
-      <p class="net-state">${verified ? 'Private channel · 2 nodes verified' : b.channel.state === 'ready' ? 'Channel ready — verifying nodes' : 'Channel not ready'}</p>
+      <p class="net-state">${verified ? 'Private channel · 2 nodes verified' : b.channel.state === 'ready' ? 'Channel ready. Verifying nodes' : 'Channel not ready'}</p>
       <p class="net-time">Observed ${esc(watTime(b.checkedAt, true))}${txOk ? ` · <a href="${esc(b.channel.txUrl)}" target="_blank" rel="noopener noreferrer">Funding on CKB ↗</a>` : ''}</p>
     </div>
     <div class="proof-guide">
@@ -295,7 +299,7 @@ setInterval(countdown, 1000);
 
 function availability() {
   const b = state.board;
-  if (state.boardError) return { ok: false, reason: 'Demo service unreachable — retrying automatically.', busy: false };
+  if (state.boardError) return { ok: false, reason: 'Demo service unreachable. Retrying automatically.', busy: false };
   if (!b) return { ok: false, reason: 'Checking availability…', busy: false };
   if (!b.ready) {
     const busy = /active/i.test(b.reason || '');
@@ -330,7 +334,7 @@ function renderPass(force = false) {
       ${state.claiming ? '<div class="reserving-bar" aria-hidden="true"><span></span></div>' : ''}
       <p class="pass-fine dim">No wallet. You pay nothing.</p>
       ${!av.ok ? `<p class="pass-warn">${esc(av.reason)}${av.busy && busy ? ` <span data-busy-until="${esc(busy)}"></span>` : ''}</p>` : ''}
-      ${state.uncertain && state.owner ? `<p class="pass-warn">The network response was lost. <button class="btn small" data-action="recheck-hold" type="button">Check my hold</button> — reissues only your original reservation.</p>` : ''}`;
+      ${state.uncertain && state.owner ? `<p class="pass-warn">The network response was lost. <button class="btn small" data-action="recheck-hold" type="button">Check my hold</button>. Reissues only your original reservation.</p>` : ''}`;
     const busyEl = el.querySelector('[data-busy-until]');
     if (busyEl) {
       const left = Math.max(0, Date.parse(busyEl.dataset.busyUntil) - Date.now());
@@ -373,7 +377,7 @@ function renderPass(force = false) {
       <p class="pass-fine dim">On one phone? Confirm here instead of scanning.</p>
       <div id="qr-mount" hidden></div>
       <div class="pass-actions secondary">
-        <button class="btn danger" data-action="cancel" type="button">Boarding started — cancel</button>
+        <button class="btn danger" data-action="cancel" type="button">Boarding started? Cancel</button>
         <a class="btn ghost" href="${esc(receiptUrl(r.hash))}" target="_blank" rel="noopener noreferrer">View live receipt ↗</a>
       </div>
       <p class="pass-fine dim">Payment confirms release, not the physical handoff.</p>`;
@@ -409,9 +413,9 @@ function renderPass(force = false) {
       ${after ? `<div class="balance-proof">
         <div class="bp-row"><span>CG Airlines</span><span class="bp-num">${esc(ckb(before.sponsor))} → ${esc(ckb(after.sponsor))}</span></div>
         <div class="bp-row"><span>Gatehouse Cafe</span><span class="bp-num">${esc(ckb(before.cafe))} → ${esc(ckb(after.cafe))}</span></div>
-        <div class="bp-row dim"><span>Measured</span><span class="bp-num">${esc(r.invoiceStatus ?? '—')} / ${esc(r.paymentStatus ?? '—')}</span></div>
+        <div class="bp-row dim"><span>Measured</span><span class="bp-num">${esc(r.invoiceStatus ?? 'N/A')} / ${esc(r.paymentStatus ?? 'N/A')}</span></div>
       </div>` : r.shared
-        ? `<p class="pass-fine dim">Shared channel: use the invoice and payment statuses for this order.</p><p class="pass-fine">Gatehouse Cafe ${esc(r.invoiceStatus ?? '—')} · CG Airlines ${esc(r.paymentStatus ?? '—')}</p>`
+        ? `<p class="pass-fine dim">Shared channel: use the invoice and payment statuses for this order.</p><p class="pass-fine">Gatehouse Cafe ${esc(r.invoiceStatus ?? 'N/A')} · CG Airlines ${esc(r.paymentStatus ?? 'N/A')}</p>`
         : '<p class="pass-fine dim">Balance measurement unavailable for this order.</p>'}
       ${state.duplicateWarn ? '<p class="pass-warn">This code was scanned more than once. Only one payment ever moved.</p>' : ''}` : ''}
     ${cancelled ? `<p class="pass-note">${r.expired ? 'The pickup window ended before release.' : 'The hold was cancelled.'} Nothing was paid.${r.deltas && ['sponsor', 'cafe'].every(k => BigInt(r.deltas[k]) === 0n) ? ' Both balances confirmed unchanged.' : ''}</p>` : ''}
@@ -437,7 +441,7 @@ async function mountQR() {
   mount.appendChild(canvas);
   const warn = document.createElement('p');
   warn.className = 'pass-warn';
-  warn.textContent = 'Anyone with this code can release the payment — show it only at the counter.';
+  warn.textContent = 'Anyone with this code can release the payment. Show it only at the counter.';
   mount.appendChild(warn);
   const hide = document.createElement('button');
   hide.className = 'btn small';
@@ -469,7 +473,7 @@ function renderActivity() {
   activityKey = key;
   el.innerHTML = `
     <h2 class="activity-title">${cafe ? 'Previous reservations' : 'Recent Fiber transactions'}<span class="activity-hint">Select a row for its receipt</span></h2>
-    ${rows.length === 0 ? `<p class="activity-empty">${cafe ? 'Completed reservations will appear here.' : `No public orders yet. Watch the <a href="${BASE}TarmacHold-live.mp4" target="_blank" rel="noopener noreferrer">60-second live pickup ↗</a>.`}</p>` : `
+    ${rows.length === 0 ? `<p class="activity-empty">${cafe ? 'Completed reservations will appear here.' : `No public orders yet. Watch the <a href="${VIDEO}" target="_blank" rel="noopener noreferrer">demo on YouTube ↗</a>.`}</p>` : `
     <div class="activity-rows">${rows.map((row) => `
       <a class="activity-row" href="${esc(receiptUrl(row.hash))}">
         <span class="ar-ref">${esc(row.ref)}</span>
@@ -512,7 +516,7 @@ async function doClaim() {
     saveOwner(owner); // before the request: a refresh mid-flight must recover the same keys
   } catch {
     state.claiming = false;
-    announce('This browser blocked session storage — claiming is unavailable here.');
+    announce('This browser blocked session storage. Claiming is unavailable here.');
     passKey2 = '';
     renderPass();
     return;
@@ -539,7 +543,7 @@ async function doClaim() {
     } else {
       // ambiguous: the hold may exist — keep the owner, recover by polling only
       state.uncertain = true;
-      announce('Network answer lost — checking your hold automatically.');
+      announce('Network answer lost. Checking your hold automatically.');
     }
     passKey2 = '';
     renderPass();
@@ -598,7 +602,7 @@ async function doSettle() {
   } catch (err) {
     if (gen === state.gen) {
       if (err.status >= 400 && err.status < 500) announce(err.message);
-      else { state.uncertain = true; announce('Release outcome unknown — checking automatically.'); }
+      else { state.uncertain = true; announce('Release outcome unknown. Checking automatically.'); }
     }
   } finally {
     if (gen === state.gen) {
@@ -620,12 +624,12 @@ async function doCancel() {
   renderPass();
   try {
     const { receipt } = await request('cancel', { hash: state.owner.hash, token: state.owner.token });
-    announce(receipt.stage === 'cancelled' ? 'Hold cancelled — nothing was paid.' : 'Cancellation is being checked.');
+    announce(receipt.stage === 'cancelled' ? 'Hold cancelled. Nothing was paid.' : 'Cancellation is being checked.');
     acceptReceipt(receipt, gen);
   } catch (err) {
     if (gen === state.gen) {
       if (err.status >= 400 && err.status < 500) announce(err.message);
-      else { state.uncertain = true; announce('Cancellation outcome unknown — checking automatically.'); }
+      else { state.uncertain = true; announce('Cancellation outcome unknown. Checking automatically.'); }
     }
   } finally {
     if (gen === state.gen) {
@@ -797,7 +801,7 @@ async function renderProof(force = false) {
   try {
     data = await request(`receipt/${proof}`);
   } catch (err) {
-    const msg = err.status === 404 ? 'No public order exists for this hash.' : 'The receipt service is unavailable right now — try again shortly.';
+    const msg = err.status === 404 ? 'No public order exists for this hash.' : 'The receipt service is unavailable right now. Try again shortly.';
     if (!proofKey) el.innerHTML = `<p class="pass-warn">${esc(msg)}</p><p><a href="${BASE}">← Back to the pass</a></p>`;
     return;
   }
@@ -818,13 +822,13 @@ async function renderProof(force = false) {
   el.innerHTML = `
     <div class="proof-card">
       <div class="kicker">PUBLIC RECEIPT · READ ONLY</div>
-      <h1 class="proof-title">Gatehouse Cafe — 1 test CKB</h1>
+      <h1 class="proof-title">Gatehouse Cafe · 1 test CKB</h1>
       <div class="stamp ${esc(r.stage)}">${esc(r.stage.toUpperCase())}</div>
       <div class="proof-hash"><span class="ph-label">Payment hash</span><code class="ph-value">${esc(r.hash)}</code></div>
       <div class="proof-grid">
         <div class="proof-row"><span>Stage</span><strong>${esc(r.stage)}${r.expired ? ' (expired)' : ''}</strong></div>
-        <div class="proof-row"><span>Gatehouse Cafe invoice</span><strong>${esc(r.invoiceStatus ?? '—')}</strong></div>
-        <div class="proof-row"><span>CG Airlines payment</span><strong>${esc(r.paymentStatus ?? '—')}</strong></div>
+        <div class="proof-row"><span>Gatehouse Cafe invoice</span><strong>${esc(r.invoiceStatus ?? 'N/A')}</strong></div>
+        <div class="proof-row"><span>CG Airlines payment</span><strong>${esc(r.paymentStatus ?? 'N/A')}</strong></div>
         <div class="proof-row"><span>Created</span><strong>${esc(watDateTime(r.createdAt))}</strong></div>
         <div class="proof-row"><span>Updated</span><strong>${esc(watDateTime(r.updatedAt))}</strong></div>
         ${fee != null ? `<div class="proof-row"><span>Routing fee</span><strong>${esc(fee)} test CKB</strong></div>` : ''}
@@ -833,8 +837,8 @@ async function renderProof(force = false) {
         <div class="proof-row"><span>Gatehouse Cafe balance</span><strong>${esc(ckb(before.cafe))} → ${esc(ckb(after.cafe))}</strong></div>` : ''}
       </div>
       ${r.shared ? '<p class="pass-note">Other reservations overlapped this one. Channel totals are shared; these statuses are for this payment hash only.</p>' : ''}
-      ${txUrl ? `<p class="proof-funding"><a href="${esc(txUrl)}" target="_blank" rel="noopener noreferrer">Funding on CKB ↗</a> — channel funding is on-chain. Pickups happen inside Fiber.</p>` : ''}
-      ${state.checkResult && state.checkResult.hash === r.hash ? `<p class="proof-check">Rechecked ${esc(watTime(state.checkResult.checkedAt, true))}: nodes report ${esc(state.checkResult.invoiceStatus)} / ${esc(state.checkResult.paymentStatus)}${state.checkResult.invoiceStatus === (r.invoiceStatus ?? '') && state.checkResult.paymentStatus === (r.paymentStatus ?? '') ? ' — agreeing with this receipt.' : ' — different from the stored receipt; treat the receipt as unconfirmed.'}</p>` : ''}
+      ${txUrl ? `<p class="proof-funding"><a href="${esc(txUrl)}" target="_blank" rel="noopener noreferrer">Funding on CKB ↗</a>. Channel funding is on-chain. Pickups happen inside Fiber.</p>` : ''}
+      ${state.checkResult && state.checkResult.hash === r.hash ? `<p class="proof-check">Rechecked ${esc(watTime(state.checkResult.checkedAt, true))}: nodes report ${esc(state.checkResult.invoiceStatus)} / ${esc(state.checkResult.paymentStatus)}${state.checkResult.invoiceStatus === (r.invoiceStatus ?? '') && state.checkResult.paymentStatus === (r.paymentStatus ?? '') ? '. This matches the receipt.' : '. The results differ. Treat this receipt as unconfirmed.'}</p>` : ''}
       ${state.checkError ? `<p class="pass-warn">${esc(state.checkError)}</p>` : ''}
       <div class="pass-actions">
         <button class="btn" data-action="proof-copy" type="button">Copy receipt link</button>
@@ -869,7 +873,7 @@ function renderCafeActive() {
   if (!el) return;
   if (state.boardError || state.board?.nodes !== 'verified' || state.board?.channel?.state !== 'ready') {
     delete el.dataset.version;
-    el.innerHTML = '<p class="cafe-active-note dim">Channel unavailable — do not serve against held codes right now.</p>';
+    el.innerHTML = '<p class="cafe-active-note dim">Channel unavailable. Do not serve against held codes right now.</p>';
     return;
   }
   const active = state.board?.active ?? (state.board?.recent ?? []).filter(row => !TERMINAL.includes(row.stage));
@@ -908,14 +912,14 @@ async function followOutcome(hash, seq, uncertain) {
     return;
   }
   if (seq === scanSeq) {
-    scanOutcome(`<div class="scan-outcome err"><strong>Still unconfirmed.</strong> The network has not reached a verdict — do not serve. <a href="${esc(receiptUrl(hash))}" target="_blank" rel="noopener noreferrer">Watch the receipt ↗</a></div>`);
+    scanOutcome(`<div class="scan-outcome err"><strong>Still unconfirmed.</strong> The network has not reached a verdict. Do not serve. <a href="${esc(receiptUrl(hash))}" target="_blank" rel="noopener noreferrer">Watch the receipt ↗</a></div>`);
   }
 }
 
 function showPaidOutcome(receipt, uncertain, wasAmbiguous) {
   const link = `<a href="${esc(receiptUrl(receipt.hash))}" target="_blank" rel="noopener noreferrer">Full proof ↗</a>`;
   if (receipt.stage !== 'paid') {
-    scanOutcome(`<div class="scan-outcome err"><strong>Not paid — ${esc(receipt.stage)}.</strong> Do not serve. ${link}</div>`);
+    scanOutcome(`<div class="scan-outcome err"><strong>Not paid. Stage: ${esc(receipt.stage)}.</strong> Do not serve. ${link}</div>`);
     return;
   }
   if (uncertain || wasAmbiguous) {
@@ -938,7 +942,7 @@ async function onCafeScan(payload) {
       return;
     }
     // answer lost — follow read-only; never scan-and-pray, never re-send
-    scanOutcome('<p class="scan-checking">Answer lost — following the order read-only…</p>');
+    scanOutcome('<p class="scan-checking">Answer lost. Following the order read-only…</p>');
     followOutcome(payload.hash, seq, true);
     return;
   }
@@ -951,7 +955,7 @@ async function onCafeScan(payload) {
     showPaidOutcome(receipt, false, false);
   } else {
     // settling or anything non-terminal: follow until the network decides
-    scanOutcome('<p class="scan-checking">Release in progress — waiting for both nodes…</p>');
+    scanOutcome('<p class="scan-checking">Release in progress. Waiting for both nodes…</p>');
     followOutcome(receipt.hash, seq, true);
   }
   refreshBoard();
@@ -1025,6 +1029,7 @@ function mountTheme() {
   document.querySelector('.live-top .mode-chip').append(control);
 }
 function boot() {
+  if (params.get('slides') === '1' && !proof && !cafe) return showSlides(BASE, VIDEO);
   shell();
   mountTheme();
   if (proof) {
