@@ -148,11 +148,18 @@ function shell() {
       </header>
       <div id="message" role="status" hidden></div>
       <main class="cafe-main">
-        <h1 class="cafe-title">Gatehouse Cafe — pickup counter</h1>
-        <p class="cafe-sub">Scan the passenger's pickup QR. Payment confirms release — check the result before handing over anything.</p>
-        <section id="active-order" class="cafe-active"></section>
-        <section id="counter"></section>
-        <section id="scan-result" aria-live="polite"></section>
+        <div class="counter-head"><div><span class="gate-code">LOS / GATE B4</span>
+          <h1 class="cafe-title">Gatehouse Cafe</h1></div>${cafePack(86)}</div>
+        <div class="counter-grid">
+          <div class="counter-station">
+            <div class="gate-code">PICKUP COUNTER</div><h2>Scan a pass</h2>
+            <p>Scan the passenger’s QR at pickup. Wait for payment confirmation before serving.</p>
+            <section id="counter"></section>
+            <section id="scan-result" aria-live="polite"></section>
+          </div>
+          <section id="active-order" class="cafe-active" aria-label="Active reservations"></section>
+        </div>
+        <section id="activity"></section>
       </main>
       ${footerHTML()}`;
     return;
@@ -292,7 +299,7 @@ function availability() {
   if (!b) return { ok: false, reason: 'Checking availability…', busy: false };
   if (!b.ready) {
     const busy = /active/i.test(b.reason || '');
-    return { ok: false, reason: busy ? 'Another visitor is trying a pickup. This page checks automatically.' : (b.reason || 'Not available right now.'), busy };
+    return { ok: false, reason: busy ? 'All pickup slots are busy. Checking for an opening…' : (b.reason || 'Not available right now.'), busy };
   }
   return { ok: true, reason: null, busy: false };
 }
@@ -353,7 +360,7 @@ function renderPass(force = false) {
     el.innerHTML = `
       <div class="kicker">STEP · PICKUP AT THE CAFE</div>
       <h1>Your pack is reserved.</h1>
-      <p class="pass-fine dim">Gatehouse Cafe · B4 · 1 test CKB</p>
+      <p class="pass-fine dim">Gatehouse Cafe · B4 · 1 test CKB · #${esc(r.ref)}</p>
       <div class="hold-timer"><span class="timer-num" data-countdown>–:––</span><span class="timer-label">Held, not paid · time left</span></div>
       <div class="hold-status">
         <span class="hs-row"><span class="hs-label">Cafe</span><span class="hs-val">${esc(r.invoiceStatus ?? 'checking')}</span></span>
@@ -403,7 +410,9 @@ function renderPass(force = false) {
         <div class="bp-row"><span>Sponsor</span><span class="bp-num">${esc(ckb(before.sponsor))} → ${esc(ckb(after.sponsor))}</span></div>
         <div class="bp-row"><span>Cafe</span><span class="bp-num">${esc(ckb(before.cafe))} → ${esc(ckb(after.cafe))}</span></div>
         <div class="bp-row dim"><span>Measured</span><span class="bp-num">${esc(r.invoiceStatus ?? '—')} / ${esc(r.paymentStatus ?? '—')}</span></div>
-      </div>` : '<p class="pass-fine dim">Balance measurement unavailable for this order.</p>'}
+      </div>` : r.shared
+        ? `<p class="pass-fine dim">Shared channel: use the invoice and payment statuses for this order.</p><p class="pass-fine">Cafe ${esc(r.invoiceStatus ?? '—')} · Sponsor ${esc(r.paymentStatus ?? '—')}</p>`
+        : '<p class="pass-fine dim">Balance measurement unavailable for this order.</p>'}
       ${state.duplicateWarn ? '<p class="pass-warn">This code was scanned more than once. Only one payment ever moved.</p>' : ''}` : ''}
     ${cancelled ? `<p class="pass-note">${r.expired ? 'The pickup window ended before release.' : 'The hold was cancelled.'} Nothing was paid.${r.deltas && ['sponsor', 'cafe'].every(k => BigInt(r.deltas[k]) === 0n) ? ' Both balances confirmed unchanged.' : ''}</p>` : ''}
     ${r.stage === 'failed' ? '<p class="pass-note">The reservation could not be completed. No payment moved.</p>' : ''}
@@ -454,18 +463,18 @@ let activityKey = '';
 function renderActivity() {
   const el = document.getElementById('activity');
   if (!el) return;
-  const rows = state.board?.recent ?? [];
+  const rows = cafe ? (state.board?.history ?? state.board?.recent ?? []).filter(r => TERMINAL.includes(r.stage)) : state.board?.recent ?? [];
   const key = JSON.stringify(rows);
   if (key === activityKey) return; // no redraw — no focus theft
   activityKey = key;
   el.innerHTML = `
-    <h2 class="activity-title">Recent Fiber transactions · open a receipt</h2>
-    ${rows.length === 0 ? `<p class="activity-empty">No public orders yet. Until the first claim, watch the <a href="${BASE}TarmacHold-live.mp4" target="_blank" rel="noopener noreferrer">60-second live pickup ↗</a>.</p>` : `
+    <h2 class="activity-title">${cafe ? 'Previous reservations' : 'Recent Fiber transactions'} · open a receipt</h2>
+    ${rows.length === 0 ? `<p class="activity-empty">${cafe ? 'Completed reservations will appear here.' : `No public orders yet. Watch the <a href="${BASE}TarmacHold-live.mp4" target="_blank" rel="noopener noreferrer">60-second live pickup ↗</a>.`}</p>` : `
     <div class="activity-rows">${rows.map((row) => `
       <a class="activity-row" href="${esc(receiptUrl(row.hash))}">
         <span class="ar-ref">${esc(row.ref)}</span>
         <span class="ar-stage ${esc(row.stage)}">${esc(row.stage)}</span>
-        <span class="ar-amount">${esc(row.amount)} test CKB</span>
+        <span class="ar-amount">${row.stage === 'paid' ? `${esc(row.amount)} test CKB` : row.stage === 'cancelled' ? 'No charge' : row.stage === 'failed' ? 'Not paid' : 'Pending'}</span>
         <span class="ar-time">${esc(watDateTime(row.updatedAt))}</span>
         <span class="ar-arrow" aria-hidden="true">→</span>
       </a>`).join('')}</div>`}`;
@@ -474,6 +483,7 @@ function renderActivity() {
 // ---------------- receipt acceptance (single funnel) ----------------
 function acceptReceipt(receipt, gen) {
   if (gen !== undefined && gen !== state.gen) return false;
+  if (receipt.stage !== 'held' || receipt.hash !== state.receipt?.hash) document.querySelector('#decision[open]')?.close();
   const prevStage = state.receipt?.stage;
   state.receipt = receipt;
   state.uncertain = false;
@@ -536,9 +546,44 @@ async function doClaim() {
   }
 }
 
+function confirmPickup(cancel) {
+  if (document.getElementById('decision')) return false;
+  const order = state.receipt.hash;
+  const dialog = document.createElement('dialog');
+  dialog.id = 'decision';
+  dialog.setAttribute('aria-labelledby', 'decision-title');
+  dialog.setAttribute('aria-describedby', 'decision-note');
+  dialog.innerHTML = `
+    <div class="decision-sky">
+      <div><div class="gate-code">CG 218 &nbsp; / &nbsp; GATE B4</div><strong>Gatehouse Cafe</strong></div>
+      ${cafePack(78)}
+      <button type="button" aria-label="Close" class="decision-close">×</button>
+    </div>
+    <div class="decision-body">
+      <h2 id="decision-title">${cancel ? 'Boarding already?' : 'Ready for pickup?'}</h2>
+      <p id="decision-note">${cancel ? 'Cancel your coffee &amp; puff-puff reservation? Your sponsor keeps the funds and this pass stops working.' : 'Confirm only when your coffee &amp; puff-puff is ready. This pays the cafe immediately.'}</p>
+      <div class="decision-total"><span>${cancel ? 'Hold to cancel' : 'Sponsor pays'}</span><strong>1 test CKB</strong></div>
+      <div class="decision-total"><span>You pay</span><strong>Nothing</strong></div>
+      <button type="button" class="cta" data-verdict="yes">${cancel ? 'Cancel reservation' : 'Confirm pickup'}</button>
+      <button type="button" class="decision-back" autofocus>${cancel ? 'Keep my pack' : 'Not yet'}</button>
+    </div>`;
+  document.body.appendChild(dialog);
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      resolve(dialog.returnValue === 'yes' && state.owner?.hash === order && state.receipt?.stage === 'held' && !state.writing);
+    }, {once:true});
+    dialog.onclick = e => {
+      const btn = e.target.closest('button');
+      if (btn || e.target === dialog) dialog.close(btn?.dataset.verdict || 'no');
+    };
+    dialog.showModal();
+  });
+}
+
 async function doSettle() {
   if (state.writing || state.receipt?.stage !== 'held' || !state.owner) return;
-  if (!window.confirm('Release 1 test CKB from the sponsor to Gatehouse Cafe now? Only confirm at pickup.')) return;
+  if (!await confirmPickup(false)) return;
   state.writing = true;
   state.writeKind = 'settle';
   const gen = ++state.gen; // invalidate every poll in flight
@@ -566,7 +611,7 @@ async function doSettle() {
 
 async function doCancel() {
   if (state.writing || state.receipt?.stage !== 'held' || !state.owner) return;
-  if (!window.confirm('Cancel the hold? The sponsor keeps the 1 test CKB and the cafe is not paid.')) return;
+  if (!await confirmPickup(true)) return;
   state.writing = true;
   state.writeKind = 'cancel';
   const gen = ++state.gen;
@@ -787,6 +832,7 @@ async function renderProof(force = false) {
         <div class="proof-row"><span>Sponsor balance</span><strong>${esc(ckb(before.sponsor))} → ${esc(ckb(after.sponsor))}</strong></div>
         <div class="proof-row"><span>Cafe balance</span><strong>${esc(ckb(before.cafe))} → ${esc(ckb(after.cafe))}</strong></div>` : ''}
       </div>
+      ${r.shared ? '<p class="pass-note">Other reservations overlapped this one. Channel totals are shared; these statuses are for this payment hash only.</p>' : ''}
       ${txUrl ? `<p class="proof-funding"><a href="${esc(txUrl)}" target="_blank" rel="noopener noreferrer">Funding on CKB ↗</a> — channel funding is on-chain. Pickups happen inside Fiber.</p>` : ''}
       ${state.checkResult && state.checkResult.hash === r.hash ? `<p class="proof-check">Rechecked ${esc(watTime(state.checkResult.checkedAt, true))}: nodes report ${esc(state.checkResult.invoiceStatus)} / ${esc(state.checkResult.paymentStatus)}${state.checkResult.invoiceStatus === (r.invoiceStatus ?? '') && state.checkResult.paymentStatus === (r.paymentStatus ?? '') ? ' — agreeing with this receipt.' : ' — different from the stored receipt; treat the receipt as unconfirmed.'}</p>` : ''}
       ${state.checkError ? `<p class="pass-warn">${esc(state.checkError)}</p>` : ''}
@@ -821,17 +867,22 @@ let scanSeq = 0;
 function renderCafeActive() {
   const el = document.getElementById('active-order');
   if (!el) return;
-  if (state.boardError) {
+  if (state.boardError || state.board?.nodes !== 'verified' || state.board?.channel?.state !== 'ready') {
+    delete el.dataset.version;
     el.innerHTML = '<p class="cafe-active-note dim">Channel unavailable — do not serve against held codes right now.</p>';
     return;
   }
-  const active = (state.board?.recent ?? []).find((row) => row.stage === 'held');
-  const busy = state.board?.activeUntil && !active;
-  el.innerHTML = active
-    ? `<p class="cafe-active-note">Active reservation <strong>${esc(active.ref)}</strong> — held, not paid. Scan the passenger's code to release it.</p>`
-    : busy
-      ? '<p class="cafe-active-note">An order is being prepared — no held code yet.</p>'
-      : '<p class="cafe-active-note dim">No active reservation right now.</p>';
+  const active = state.board?.active ?? (state.board?.recent ?? []).filter(row => !TERMINAL.includes(row.stage));
+  const markup = `<div class="queue-head"><h2>Active reservations</h2><b>${active.length}</b></div>` +
+    (active.length ? active.map(row => `
+      <a class="cafe-active-note" href="${esc(receiptUrl(row.hash))}" target="_blank" rel="noopener noreferrer">
+        <strong class="mono">#${esc(row.ref)}</strong>
+        <span>${row.stage === 'held' ? '1 test CKB held · not paid' : esc(row.stage)}</span><span>↗</span>
+      </a>`).join('') : '<p class="queue-empty">No one waiting. New reservations appear here automatically.</p>');
+  if (el.dataset.version !== markup) {
+    el.innerHTML = markup;
+    el.dataset.version = markup;
+  }
 }
 
 function scanOutcome(html) {
@@ -925,7 +976,8 @@ function boot() {
       scanSeq++; // and invalidates any older follow-up polling
     });
     refreshBoard();
-    setInterval(refreshBoard, 6000);
+    document.addEventListener('visibilitychange', refreshBoard);
+    setInterval(refreshBoard, 4000);
     return;
   }
   // passenger: restore a session owner or a finished pass hash — never allocate on visit

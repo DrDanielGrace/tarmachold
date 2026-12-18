@@ -240,12 +240,15 @@ try {
   await page.click('button[data-action="claim"]');
   await page.waitForSelector('button[data-action="release"]', { timeout: 9000 });
   const postsBefore = gw.state.posts;
-  page.once('dialog', (d) => d.dismiss());
   await page.click('button[data-action="release"]');
+  await page.waitForSelector('#decision[open]');
+  await page.waitForTimeout(300);
+  await page.screenshot({path:'.data/live-decision.png'});
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(700);
   ok('dismissing release sends nothing', gw.state.posts === postsBefore);
-  page.once('dialog', (d) => d.accept());
   await page.click('button[data-action="release"]');
+  await page.click('#decision [data-verdict=yes]');
   await page.waitForSelector('text=Enjoy your pack!', { timeout: 9000 });
   ok('confirmed release pays exactly once', gw.state.posts === postsBefore + 1);
 
@@ -254,8 +257,8 @@ try {
   await page.waitForSelector('button[data-action="claim"]:not([disabled])', { timeout: 9000 });
   await page.click('button[data-action="claim"]');
   await page.waitForSelector('button[data-action="cancel"]', { timeout: 9000 });
-  page.once('dialog', (d) => d.accept());
   await page.click('button[data-action="cancel"]');
+  await page.click('#decision [data-verdict=yes]');
   await page.waitForSelector('text=Boarding came first.', { timeout: 9000 });
   ok('cancellation shows nothing-paid receipt', (await page.locator('#pass').innerText()).includes('Nothing was paid'));
 
@@ -327,8 +330,8 @@ try {
   const ownerAfter = await page2.evaluate(() => JSON.parse(sessionStorage.getItem('th-live-owner-v1') || 'null'));
   ok('owner survives reload after ambiguity', !!ownerAfter && /^0x[0-9a-f]{64}$/.test(ownerAfter.hash));
   // and the same order can be cancelled cleanly
-  page2.once('dialog', (d) => d.accept());
   await page2.click('button[data-action="cancel"]');
+  await page2.click('#decision [data-verdict=yes]');
   await page2.waitForSelector('text=Boarding came first.', { timeout: 9000 });
   ok('recovered order cancels normally');
   await ctx2.close();
@@ -377,6 +380,58 @@ try {
   }));
   ok('phone header links have nonzero size and width', linkMetrics.length >= 2 && linkMetrics.every((m) => m.fontSize > 8 && m.width > 10 && m.text.length > 0));
   await hctx.close();
+
+// ---------- concurrent-queue fixture: two active holds + terminal history ----------
+  // separate browser context, GET board fixture only — no real network or writes
+  const fctx = await newCtx({ width: 390, height: 844 });
+  const mkRow = (hexChar, stage, extra = {}) => {
+    const hash = '0x' + hexChar.repeat(64);
+    const ts = new Date().toISOString();
+    return {
+      hash, ref: hash.slice(2, 10), stage, amount: '1',
+      createdAt: ts, updatedAt: ts, expiresAt: new Date(Date.now() + 90000).toISOString(),
+      invoiceStatus: stage === 'held' ? 'Received' : stage === 'paid' ? 'Paid' : 'Cancelled',
+      paymentStatus: stage === 'held' ? 'Inflight' : stage === 'paid' ? 'Success' : 'Failed',
+      fee: '0x0', expired: false, shared: true, before: null, deltas: null, ...extra,
+    };
+  };
+  const heldA = mkRow('a', 'held');
+  const heldB = mkRow('b', 'held');
+  const paidRow = mkRow('c', 'paid');
+  const cancelledRow = mkRow('d', 'cancelled');
+  const fixtureBoard = {
+    mode: 'fiber',
+    ready: false,
+    reason: 'all pickup slots are active',
+    channel: {
+      state: 'ready',
+      txUrl: 'https://pudge.explorer.nervos.org/transaction/0x' + 'ab'.repeat(32),
+      sponsorCkb: '4', cafeCkb: '1',
+    },
+    nodes: 'verified',
+    checkedAt: new Date().toISOString(),
+    activeUntil: heldA.expiresAt,
+    recent: [],
+    active: [heldA, heldB],
+    history: [paidRow, cancelledRow],
+  };
+  // registered after the catch-all, so this board override wins (LIFO)
+  await fctx.route('**/live/board', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtureBoard) }));
+  const fp = await fctx.newPage();
+  await fp.goto(BASE + '?view=cafe', { waitUntil: 'networkidle' });
+  await fp.waitForSelector('#net-chip:text("Fiber testnet")', { timeout: 9000 });
+  await fp.waitForSelector('#active-order a.cafe-active-note', { timeout: 9000 });
+  ok('cafe queue lists both active reservations', await fp.locator('#active-order a.cafe-active-note').count() === 2);
+  const activeHrefs = await fp.locator('#active-order a.cafe-active-note').evaluateAll((els) => els.map((el) => el.getAttribute('href') || ''));
+  ok('active queue rows link to matching receipts', activeHrefs.some((h) => h.includes('?proof=' + heldA.hash)) && activeHrefs.some((h) => h.includes('?proof=' + heldB.hash)));
+  await fp.waitForSelector('#activity .activity-row', { timeout: 9000 });
+  ok('cafe history lists both terminal rows', await fp.locator('#activity .activity-row').count() === 2);
+  const histHrefs = await fp.locator('#activity .activity-row').evaluateAll((els) => els.map((el) => el.getAttribute('href') || ''));
+  ok('history rows link to matching proofs', histHrefs.some((h) => h.includes('?proof=' + paidRow.hash)) && histHrefs.some((h) => h.includes('?proof=' + cancelledRow.hash)));
+  ok('queue fixture: no horizontal overflow at 390', await noXScroll(fp));
+  ok('queue fixture: no QR anywhere', await fp.locator('canvas').count() === 0);
+  ok('queue fixture: no secrets in session storage', await fp.evaluate(() => sessionStorage.length === 0));
+  await fctx.close();
 
   // ---------- contract hygiene ----------
   ok('UI never sent wrong bodies or extra keys', gw.state.badShapes.length === 0);

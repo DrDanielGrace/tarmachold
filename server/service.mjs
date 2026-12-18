@@ -20,11 +20,12 @@ const HOLD_MS = 5 * 60 * 1000;
 // duplicate actions can never double-issue a payment. Ambiguous network outcomes
 // leave the order in a checking state that reconciliation resolves — never retried.
 export class TripService {
-  constructor(store, fiber, { mode = 'sim', now = () => Date.now(), approvalMs = APPROVAL_MS, holdMs = HOLD_MS } = {}) {
+  constructor(store, fiber, { mode = 'sim', now = () => Date.now(), approvalMs = APPROVAL_MS, holdMs = HOLD_MS, sharedChannel = false } = {}) {
     if (!['sim', 'fiber'].includes(mode)) throw new Error(`unknown mode: ${mode}`);
     this.store = store;
     this.fiber = fiber;
     this.mode = mode;
+    this.sharedChannel = mode === 'fiber' && sharedChannel;
     this.now = now;
     this.approvalMs = approvalMs;
     this.holdMs = holdMs;
@@ -35,7 +36,9 @@ export class TripService {
     const ts = new Date(this.now()).toISOString();
     return this.store.insert({
       id: crypto.randomUUID(),
-      mode: this.mode,
+      // public rows have a dedicated SQLite namespace, capped by atomic public
+      // admission; the private Store one_live partial unique index is unchanged
+      mode: this.sharedChannel ? 'fiber-public' : this.mode,
       stage: 'offer',
       merchant: 'Gatehouse Cafe',
       amount: OFFER_AMOUNT, // fixed server-side offer; client values never accepted
@@ -264,6 +267,10 @@ export class TripService {
     }
   }
 
+  #overlaps(id) {
+    return this.sharedChannel && this.store.kvGet('overlap:' + id) === true;
+  }
+
   async #reconcileOne(id) {
     const trip = this.get(id);
     if (!trip.hash || ['paid', 'cancelled', 'failed'].includes(trip.stage) || !trip.payment?.sentAt) return;
@@ -293,8 +300,10 @@ export class TripService {
 
     if (confirmedPaid) {
       const deltas = await this.#deltas(trip);
+      // overlapping holds share one channel — aggregate movement can belong to
+      // another order, so never attribute balances to this receipt
       this.store.cas(id, ['reserving', 'held', 'settling', 'cancelling'], {
-        stage: 'paid', fee: fee || trip.fee, deltas, error: null, payment: evidence,
+        stage: 'paid', fee: fee || trip.fee, deltas: this.#overlaps(id) ? null : deltas, error: null, payment: evidence,
       });
       return;
     }
@@ -302,9 +311,14 @@ export class TripService {
       // final only with cancellation-reason proof; live mode also requires restored balances
       const deltas = await this.#deltas(trip);
       const restored = deltas && ['sponsor_local', 'sponsor_offered', 'cafe_local', 'cafe_offered'].every(k => deltas[k] === '0');
-      if (this.mode === 'sim' || restored) {
+      const shared = this.#overlaps(id);
+      // isolated cancellations still require exactly restored balances; with
+      // overlapping holds aggregate balances may legitimately move, so a valid
+      // fresh snapshot of the pinned channel is sufficient evidence — and the
+      // receipt must never show channel-wide before/after for this order
+      if (this.mode === 'sim' || restored || (shared && deltas)) {
         this.store.cas(id, ['reserving', 'held', 'settling', 'cancelling'], {
-          stage: 'cancelled', deltas, payment: evidence, error: { category: trip.error?.category === 'expired' ? 'expired' : 'cancelled' },
+          stage: 'cancelled', deltas: shared ? null : deltas, payment: evidence, error: { category: trip.error?.category === 'expired' ? 'expired' : 'cancelled' },
         });
         return;
       }

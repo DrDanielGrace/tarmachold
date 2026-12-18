@@ -6,9 +6,9 @@
 import path from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { Store } from './server/store.mjs';
-import { FiberRpc, RpcError } from './server/fiber.mjs';
+import { FiberRpc, RpcError, OFFER_AMOUNT_DEC } from './server/fiber.mjs';
 import { HASH_RE } from './server/service.mjs';
-import { createPublicServer } from './server/public.mjs';
+import { createPublicServer, MAX_ACTIVE } from './server/public.mjs';
 
 function die(msg) {
   console.error(`public gateway misconfigured: ${msg}`);
@@ -57,8 +57,11 @@ class PinnedFiber extends FiberRpc {
   }
 
   // Last gate before any value moves: both sides must show exactly the pinned
-  // direct private channel, ready and enabled, with nothing else in flight and
-  // enough sponsor liquidity. Any doubt is definitive — nothing was sent yet.
+  // direct private channel, ready and enabled. Symmetric forward holds already
+  // in flight are fine up to the public slot cap — they are this demo's own
+  // concurrent reservations, always whole multiples of the fixed offer. Any
+  // reverse pending value, partial amounts or doubt is definitive — nothing
+  // was sent yet.
   async sendPayment(opts) {
     let busy = true;
     try {
@@ -75,8 +78,10 @@ class PinnedFiber extends FiberRpc {
       busy = !(sponsor && cafe
         && sponsor.channel_id === cafe.channel_id
         && [sponsor, cafe].every(x => x.state?.state_name === 'ChannelReady' && x.enabled === true && x.is_public === false)
-        && BigInt(sponsor.offered_tlc_balance) === 0n && BigInt(sponsor.received_tlc_balance) === 0n
-        && BigInt(cafe.offered_tlc_balance) === 0n && BigInt(cafe.received_tlc_balance) === 0n
+        && BigInt(sponsor.offered_tlc_balance) === BigInt(cafe.received_tlc_balance)
+        && BigInt(sponsor.offered_tlc_balance) % OFFER_AMOUNT_DEC === 0n
+        && BigInt(sponsor.offered_tlc_balance) < BigInt(MAX_ACTIVE) * OFFER_AMOUNT_DEC
+        && BigInt(sponsor.received_tlc_balance) === 0n && BigInt(cafe.offered_tlc_balance) === 0n
         && BigInt(sponsor.local_balance) >= 200000000n);
     } catch {
       busy = true;

@@ -10,6 +10,10 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import { TripService, HttpError, HASH_RE, sha256Hex } from './service.mjs';
 import { networkStatus, resetNetworkCache } from './network.mjs';
+import { OFFER_AMOUNT_DEC } from './fiber.mjs';
+
+// at most four independent public reservations may hold the channel at once
+export const MAX_ACTIVE = 4;
 
 const TERMINAL = ['paid', 'cancelled', 'failed'];
 const ACTIVE = ['approved', 'reserving', 'held', 'settling', 'cancelling'];
@@ -26,7 +30,6 @@ const PAYMENT_STATUSES = new Set(['Inflight', 'Success', 'Failed']);
 const HEX_RE = /^0x[0-9a-fA-F]+$/;
 
 const CLAIM_COLS = 'SELECT * FROM public_claims WHERE hash=?';
-const RECENT_COLS = 'SELECT * FROM public_claims ORDER BY created DESC LIMIT 8';
 const COUNT_COLS = 'SELECT count(*) AS total, count(CASE WHEN created > ? THEN 1 END) AS hourly, count(CASE WHEN created > ? AND client = ? THEN 1 END) AS personal FROM public_claims';
 
 function isLoopbackAddress(addr) {
@@ -48,7 +51,7 @@ export function createPublicServer({ store, fiber, origin, enabled, now = Date.n
   store.db.exec(`CREATE TABLE IF NOT EXISTS public_claims (hash TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL REFERENCES trips(id), cancelHash TEXT NOT NULL, client TEXT NOT NULL, created INTEGER NOT NULL)`);
   const salt = store.kvGet('peer-salt') || randomBytes(32).toString('hex');
   store.kvSet('peer-salt', salt);
-  const service = new TripService(store, fiber, { mode: 'fiber', now, holdMs });
+  const service = new TripService(store, fiber, { mode: 'fiber', now, holdMs, sharedChannel: true });
 
   resetNetworkCache(); // a fresh server never inherits another server's cached status
 
@@ -120,7 +123,9 @@ export function createPublicServer({ store, fiber, origin, enabled, now = Date.n
     const cafeBal = ckbToShannons(status.channel?.cafeCkb);
     if (bal === null || cafeBal === null) return { ready: false, reason: 'channel balances are unreadable', status: 503 };
     if (bal < MIN_SPONSOR_SHANNONS) return { ready: false, reason: 'sponsor channel balance is too low', status: 503 };
-    if (active) return { ready: false, reason: 'another order is currently active', status: 409 };
+    if (active.length >= MAX_ACTIVE) return { ready: false, reason: 'all pickup slots are active', status: 409 };
+    // conservative credit headroom for racing sends: every active hold may still settle
+    if (bal < MIN_SPONSOR_SHANNONS + BigInt(active.length) * OFFER_AMOUNT_DEC) return { ready: false, reason: 'sponsor channel balance is too low', status: 503 };
     const cutoff = now() - 3600000;
     const c = store.db.prepare(COUNT_COLS).get(cutoff, cutoff, client);
     if (c.total >= limit) return { ready: false, reason: 'the demo claim budget is exhausted', status: 429 };
@@ -129,13 +134,14 @@ export function createPublicServer({ store, fiber, origin, enabled, now = Date.n
     return { ready: true, reason: null };
   }
 
-  function activeTrip() {
-    return store.activeTrips().find(t => ACTIVE.includes(t.stage)) || null;
+  function activeTrips() {
+    return store.activeTrips().filter(t => ACTIVE.includes(t.stage));
   }
 
   function receipt(row) {
     const t = store.get(row.id);
     const before = t.payment?.balancesBefore;
+    const shared = store.kvGet('overlap:' + row.id) === true;
     return {
       hash: row.hash, ref: row.hash.slice(2, 10), stage: t.stage, amount: '1',
       createdAt: t.createdAt, expiresAt: t.expiresAt, updatedAt: t.updatedAt,
@@ -143,8 +149,9 @@ export function createPublicServer({ store, fiber, origin, enabled, now = Date.n
       paymentStatus: t.payment?.observedPaymentStatus ?? null,
       fee: t.fee ?? null,
       expired: t.error?.category === 'expired',
-      before: before ? { sponsor: BigInt(before.sponsor.local).toString(), cafe: BigInt(before.cafe.local).toString() } : null,
-      deltas: t.deltas ? { sponsor: t.deltas.sponsor_local, cafe: t.deltas.cafe_local } : null,
+      shared,
+      before: !shared && before ? { sponsor: BigInt(before.sponsor.local).toString(), cafe: BigInt(before.cafe.local).toString() } : null,
+      deltas: !shared && t.deltas ? { sponsor: t.deltas.sponsor_local, cafe: t.deltas.cafe_local } : null,
     };
   }
 
@@ -163,23 +170,28 @@ export function createPublicServer({ store, fiber, origin, enabled, now = Date.n
     if (c.total >= limit) throw new HttpError(429, 'the demo claim budget is exhausted');
     if (c.hourly >= HOURLY_GLOBAL) throw new HttpError(429, 'too many claims in the last hour');
     if (c.personal >= HOURLY_PER_CLIENT) throw new HttpError(429, 'too many claims from this client');
-    if (activeTrip()) throw new HttpError(409, 'another order is currently active');
+    const others = activeTrips();
+    if (others.length >= MAX_ACTIVE) throw new HttpError(409, 'all pickup slots are active');
     store.db.prepare("UPDATE public_claims SET client='' WHERE created <= ? AND client <> ''").run(cutoff);
     const t = service.createTrip();
     store.db.prepare('INSERT INTO public_claims(hash,id,cancelHash,client,created) VALUES(?,?,?,?,?)').run(hash, t.id, cancelHash, client, now());
+    // concurrent holds share one channel: flag every overlapping order so its
+    // receipt never attributes channel-wide balance movement to this payment
+    if (others.length) { for (const item of [...others, t]) store.kvSet('overlap:' + item.id, true); }
     return t.id;
   });
 
   // ---- handlers ----
   async function board(client) {
     const snap = await networkSnapshot();
-    const active = activeTrip();
+    const active = activeTrips();
     const verdict = evaluateReadiness(snap.status, active, client);
     const channel = { state: snap.status.channel?.state ?? 'unknown' };
     if (snap.status.channel?.txUrl) channel.txUrl = snap.status.channel.txUrl;
     if (snap.status.channel?.sponsorCkb) channel.sponsorCkb = snap.status.channel.sponsorCkb;
     if (snap.status.channel?.cafeCkb) channel.cafeCkb = snap.status.channel.cafeCkb;
-    const recent = store.db.prepare(RECENT_COLS).all()
+    // demo dataset is capped at 100 rows — a single bounded scan is fine
+    const rows = store.db.prepare('SELECT * FROM public_claims ORDER BY created DESC, rowid DESC LIMIT 100').all()
       .map(receipt)
       .filter(r => r.stage !== 'offer'); // never show pre-dispatch rows
     return {
@@ -189,11 +201,14 @@ export function createPublicServer({ store, fiber, origin, enabled, now = Date.n
       channel,
       nodes: snap.status.nodes,
       checkedAt: snap.checkedAt,
-      activeUntil: active?.expiresAt ?? null,
-      recent: recent.slice(0, 8),
+      activeUntil: active.map(t => t.expiresAt).filter(Boolean).sort()[0] ?? null,
+      recent: rows.slice(0, 8),
+      active: rows.filter(r => ACTIVE.includes(r.stage)),
+      history: rows.filter(r => TERMINAL.includes(r.stage)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 20),
     };
   }
 
+  let dispatch = Promise.resolve(); // claim-send queue only — reads/settles/cancels never wait on it
   async function claim(body, client) {
     const hash = body.hash;
     const cancelHash = body.cancelHash;
@@ -216,7 +231,7 @@ export function createPublicServer({ store, fiber, origin, enabled, now = Date.n
       if (raced.cancelHash !== cancelHash) throw new HttpError(409, 'hash already claimed with different terms');
       return receipt(raced);
     }
-    const verdict = evaluateReadiness(snap.status, activeTrip(), client);
+    const verdict = evaluateReadiness(snap.status, activeTrips(), client);
     if (!verdict.ready) {
       throw new HttpError(verdict.status ?? 503, verdict.reason);
     }
@@ -225,7 +240,11 @@ export function createPublicServer({ store, fiber, origin, enabled, now = Date.n
     // approve runs in this same tick, so no concurrent claim can slip between them
     try {
       await service.approve(id);
-      await service.reserve(id, hash); // internally never retries ambiguous outcomes
+      // concurrent sends can briefly split channel observations across the two
+      // nodes; serialize only the dispatch, never reads, settles or cancels
+      const next = dispatch.then(() => service.reserve(id, hash)); // internally never retries ambiguous outcomes
+      dispatch = next.catch(() => {});
+      await next;
     } catch {
       // the attempt is recorded; the current state is reported, never retried here
     }

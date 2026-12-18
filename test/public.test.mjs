@@ -25,7 +25,7 @@ class FakeFiber extends SimFiber {
     this.verifyCalls = 0;
     this.invoiceReads = 0;
     this.paymentReads = 0;
-    this.balanceSponsor = '0x17d78400'; // 4 test CKB
+    this.balanceSponsor = '0x3b9aca00'; // 10 test CKB
     this.channelState = 'ChannelReady';
     this.channelsMissing = false;
   }
@@ -94,12 +94,12 @@ const post = (port, path, body, ip) => raw(port, 'POST', path, postHeaders(ip), 
 const get = (port, path, ip) => raw(port, 'GET', path, baseHeaders(ip));
 
 // full happy-path claim: returns {hash, secret, token, cancelHash, receipt}
-async function makeClaim(port) {
+async function makeClaim(port, ip) {
   const secret = hex32();
   const token = hex32();
   const hash = hashOf(secret);
   const cancelHash = hashOf(token);
-  const res = await post(port, '/tarmachold/live/claim', { hash, cancelHash });
+  const res = await post(port, '/tarmachold/live/claim', { hash, cancelHash }, ip);
   assert.equal(res.status, 200, `claim failed: ${res.raw}`);
   return { secret, token, hash, cancelHash, receipt: res.body.receipt };
 }
@@ -180,29 +180,33 @@ test('unhealthy nodes, unready channel and low capacity all refuse to send', asy
   await close(server);
 });
 
-test('concurrent claims across users yield exactly one dispatch; idempotent retry adds none', async () => {
+test('concurrent claims fill four slots; the fifth is refused with no dispatch', async () => {
   const { fiber, server } = fixture();
   const port = await listen(server);
-  const a = { hash: hashOf(hex32()), cancelHash: hashOf(hex32()) };
-  const b = { hash: hashOf(hex32()), cancelHash: hashOf(hex32()) };
-  const [r1, r2] = await Promise.all([
-    post(port, '/tarmachold/live/claim', a, '203.0.113.1'),
-    post(port, '/tarmachold/live/claim', b, '203.0.113.2'),
-  ]);
-  const statuses = [r1.status, r2.status].sort();
-  assert.deepEqual(statuses, [200, 409], `expected one winner one conflict: ${r1.raw} / ${r2.raw}`);
-  assert.equal(fiber.sendCalls, 1, 'exactly one payment dispatched');
+  const pairs = Array.from({ length: 5 }, (_, i) => ({
+    hash: hashOf(hex32()), cancelHash: hashOf(hex32()), ip: `203.0.113.${11 + i}`,
+  }));
+  const results = await Promise.all(pairs.map((p) => post(port, '/tarmachold/live/claim', { hash: p.hash, cancelHash: p.cancelHash }, p.ip)));
+  const statuses = results.map((r) => r.status).sort();
+  assert.deepEqual(statuses, [200, 200, 200, 200, 409], `expected four winners one slot refusal: ${results.map((r) => r.raw).join(' / ')}`);
+  assert.equal(fiber.sendCalls, 4, 'exactly four payments dispatched');
 
-  // identical retry by the winner: no extra dispatch, same receipt
-  const winner = r1.status === 200 ? a : b;
-  const retry = await post(port, '/tarmachold/live/claim', winner, '203.0.113.1');
+  // identical retry by a winner: no extra dispatch, same receipt
+  const winner = pairs[results.findIndex((r) => r.status === 200)];
+  const retry = await post(port, '/tarmachold/live/claim', { hash: winner.hash, cancelHash: winner.cancelHash }, winner.ip);
   assert.equal(retry.status, 200);
-  assert.equal(fiber.sendCalls, 1, 'retry must not re-dispatch');
+  assert.equal(fiber.sendCalls, 4, 'retry must not re-dispatch');
 
   // same hash with a different cancelHash conflicts
-  const conflict = await post(port, '/tarmachold/live/claim', { hash: winner.hash, cancelHash: hashOf(hex32()) });
+  const conflict = await post(port, '/tarmachold/live/claim', { hash: winner.hash, cancelHash: hashOf(hex32()) }, winner.ip);
   assert.equal(conflict.status, 409);
-  assert.equal(fiber.sendCalls, 1);
+  assert.equal(fiber.sendCalls, 4);
+
+  // board shows four active and no free slot for a fresh client
+  const board = await get(port, '/tarmachold/live/board', '198.51.100.77');
+  assert.equal(board.body.ready, false);
+  assert.match(board.body.reason, /slots/);
+  assert.equal(board.body.active.length, 4);
   await close(server);
 });
 
@@ -384,6 +388,68 @@ test('per-client hourly gate allows four then refuses the fifth', async () => {
   await close(f2.server);
 });
 
+test('overlapping orders suppress balance attribution but keep per-hash proof', async () => {
+  const { fiber, server } = fixture();
+  const port = await listen(server);
+
+  // two overlapping reservations from different visitors
+  const one = await makeClaim(port, '203.0.113.21');
+  const two = await makeClaim(port, '203.0.113.22');
+  assert.equal(one.receipt.stage, 'held');
+  assert.equal(two.receipt.stage, 'held');
+
+  // cross-use of secrets and tokens fails before anything concludes
+  const crossSettle = await post(port, '/tarmachold/live/settle', { hash: two.hash, secret: one.secret });
+  assert.equal(crossSettle.status, 409);
+  const crossCancel = await post(port, '/tarmachold/live/cancel', { hash: one.hash, token: two.token });
+  assert.equal(crossCancel.status, 403);
+  assert.equal(fiber.settleCalls, 0);
+
+  // first order settles normally
+  const paid = await post(port, '/tarmachold/live/settle', { hash: one.hash, secret: one.secret });
+  assert.equal(paid.status, 200, paid.raw);
+  assert.equal(paid.body.receipt.stage, 'paid');
+  assert.equal(paid.body.receipt.invoiceStatus, 'Paid');
+  assert.equal(paid.body.receipt.paymentStatus, 'Success');
+  assert.equal(fiber.settleCalls, 1);
+
+  // aggregate channel movement that is not this order's alone
+  fiber.balanceSponsor = '0x35a4e900'; // 9 test CKB — sponsor aggregate moved
+
+  // second order cancels normally
+  const cancelled = await post(port, '/tarmachold/live/cancel', { hash: two.hash, token: two.token });
+  assert.equal(cancelled.status, 200, cancelled.raw);
+  assert.equal(cancelled.body.receipt.stage, 'cancelled');
+  assert.equal(cancelled.body.receipt.invoiceStatus, 'Cancelled');
+  assert.equal(cancelled.body.receipt.paymentStatus, 'Failed');
+
+  // both receipts: overlapping — never attribute channel-wide balances
+  for (const h of [one.hash, two.hash]) {
+    const r = await get(port, `/tarmachold/live/receipt/${h}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.receipt.shared, true);
+    assert.equal(r.body.receipt.before, null, 'no before snapshot on shared receipts');
+    assert.equal(r.body.receipt.deltas, null, 'no deltas on shared receipts');
+  }
+  const paidReceipt = await get(port, `/tarmachold/live/receipt/${one.hash}`);
+  assert.equal(paidReceipt.body.receipt.stage, 'paid');
+  const cancelReceipt = await get(port, `/tarmachold/live/receipt/${two.hash}`);
+  assert.equal(cancelReceipt.body.receipt.stage, 'cancelled');
+
+  // board: both terminal in history, nothing active
+  const board = await get(port, '/tarmachold/live/board', '198.51.100.99');
+  assert.equal(board.body.active.length, 0);
+  assert.equal(board.body.history.length, 2);
+  assert.equal(board.body.ready, true, 'slots free again for a fresh client');
+
+  // repeated settle of the paid order is a duplicate — exactly one network settle ever
+  const dup = await post(port, '/tarmachold/live/settle', { hash: one.hash, secret: one.secret });
+  assert.equal(dup.status, 200);
+  assert.equal(dup.body.duplicate, true);
+  assert.equal(fiber.settleCalls, 1);
+  await close(server);
+});
+
 test('board shape is complete and recent rows omit private fields', async () => {
   const { server } = fixture();
   const port = await listen(server);
@@ -396,8 +462,10 @@ test('board shape is complete and recent rows omit private fields', async () => 
   assert.equal(b.channel.state, 'ready');
   assert.equal(typeof b.channel.sponsorCkb, 'string');
   assert.ok(b.channel.txUrl.startsWith('https://pudge.explorer.nervos.org/transaction/0x'));
-  assert.equal(b.ready, false); // active trip exists
-  assert.match(b.reason, /active/);
+  assert.equal(b.ready, true); // one of four slots busy, ample balance — still open
+  assert.equal(b.reason, null);
+  assert.ok(Array.isArray(b.active) && b.active.length === 1);
+  assert.ok(Array.isArray(b.history) && b.history.length === 0);
   assert.equal(typeof b.activeUntil, 'string');
   assert.equal(typeof b.checkedAt, 'string');
   assert.ok(Array.isArray(b.recent) && b.recent.length >= 1);
