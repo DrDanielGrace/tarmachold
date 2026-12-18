@@ -161,6 +161,11 @@ async function newCtx(viewport) {
 }
 
 const noXScroll = async (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+async function chooseTheme(p, name) {
+  await p.locator('#appearance').click();
+  await p.getByRole('menuitemradio',{name,exact:true}).click();
+  await p.locator('#theme-menu').waitFor({state:'hidden'});
+}
 
 try {
   // ---------- desktop passenger journey ----------
@@ -186,13 +191,19 @@ try {
   ok('reload recovers the held pass');
 
   const beforeTheme = gw.state.posts;
-  const theme = page.getByRole('combobox',{name:'Appearance'});
+  const theme = page.getByRole('button',{name:/^Appearance:/});
   const shows = (p, name) => p.waitForSelector(`html[data-theme="${name}"]`,{timeout:4000});
   await shows(page,'dark');
-  ok('new browser follows system',await theme.inputValue()==='system');
+  ok('new browser follows system',(await theme.getAttribute('aria-label'))==='Appearance: System');
+  await theme.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('End');
+  ok('menu End focuses dark without selecting',await page.locator('#theme-menu button:focus').getAttribute('value')==='dark' && await page.locator('[role=menuitemradio][aria-checked=true]').getAttribute('value')==='system');
+  await page.keyboard.press('Escape');
+  ok('escape returns focus to the closed trigger', await theme.evaluate(el=>document.activeElement===el && el.getAttribute('aria-expanded')==='false'));
   await page.emulateMedia({colorScheme:'light'});
   await shows(page,'light');
-  await theme.selectOption('light');
+  await chooseTheme(page,'Light');
   await page.emulateMedia({colorScheme:'dark'});
   const themeTab = await ctx.newPage();
   await themeTab.goto(BASE + '?view=cafe',{waitUntil:'networkidle'});
@@ -201,9 +212,9 @@ try {
   await page.reload({waitUntil:'networkidle'});
   await page.waitForSelector('text=Your pack is reserved.',{timeout:9000});
   await shows(page,'light');
-  await themeTab.locator('#appearance').selectOption('system');
+  await chooseTheme(themeTab,'System');
   await shows(page,'dark');
-  ok('theme persists, syncs and leaves the hold untouched',gw.state.posts===beforeTheme && await theme.inputValue()==='system' && await page.locator('[data-countdown]').count()===1);
+  ok('theme persists, syncs and leaves the hold untouched',gw.state.posts===beforeTheme && (await theme.getAttribute('aria-label'))==='Appearance: System' && await page.locator('[data-countdown]').count()===1);
   await themeTab.close();
 
   // show QR only on deliberate action; harvest in memory for the cafe
@@ -292,7 +303,7 @@ try {
   ok('proof card renders in virgin context');
   ok('proof shows full hash', (await vp.locator('.ph-value').innerText()) === paidHash);
   ok('proof has no spending controls', await vp.locator('button[data-action="claim"]').count() === 0 && await vp.locator('button[data-action="release"]').count() === 0);
-  await vp.locator('#appearance').selectOption('light');
+  await chooseTheme(vp,'Light');
   ok('light proof: no horizontal scroll', await noXScroll(vp));
   await vp.screenshot({ path: '.data/day-proof.png', fullPage: true });
   const checksBefore = gw.state.checkCalls;
@@ -403,7 +414,7 @@ try {
     return { fontSize: parseFloat(cs.fontSize), width: r.width, text: el.textContent.trim() };
   }));
   ok('phone header links have nonzero size and width', linkMetrics.length >= 2 && linkMetrics.every((m) => m.fontSize > 8 && m.width > 10 && m.text.length > 0));
-  await hp.locator('#appearance').selectOption('light');
+  await chooseTheme(hp,'Light');
   for (const w of [390, 320, 1440]) {
     await hp.setViewportSize({ width: w, height: 900 });
     if(w===1440) await hp.reload({waitUntil:'networkidle'});
@@ -411,7 +422,20 @@ try {
     ok(`light mode: no horizontal scroll at ${w}`, await noXScroll(hp));
     ok(`light mode: switch visible at ${w}`, await hp.locator('.theme-switch').isVisible());
     await hp.screenshot({ path: `.data/day-${w}.png`, fullPage: true });
+    await hp.locator('#appearance').click();
+    await hp.waitForTimeout(220);
+    await hp.screenshot({ path: `.data/menu-light-${w}.png` });
+    const box = await hp.locator('#theme-menu').boundingBox();
+    ok(`menu fits viewport at ${w}`, !!box && box.x >= 0 && box.y >= 0 && box.x + box.width <= w + 1 && box.y + box.height <= 900 + 1);
+    await hp.mouse.click(3, 3);
+    await hp.locator('#theme-menu').waitFor({ state: 'hidden', timeout: 3000 });
+    ok(`menu closes on outside click at ${w}`, true);
   }
+  await chooseTheme(hp,'Dark');
+  await hp.locator('#appearance').click();
+  await hp.waitForTimeout(220);
+  await hp.screenshot({ path: '.data/menu-dark-1440.png' });
+  await hp.mouse.click(3, 3);
   await hctx.close();
 
 // ---------- concurrent-queue fixture: two active holds + terminal history ----------

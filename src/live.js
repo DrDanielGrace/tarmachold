@@ -959,17 +959,69 @@ async function onCafeScan(payload) {
 
 // ---------------- boot ----------------
 function mountTheme() {
-  const control = document.createElement('label');
+  const root = document.documentElement;
+  const icons = {
+    system: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/>',
+    light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+    dark: '<path d="M20.7 14.3A9 9 0 0 1 9.7 3.3a9 9 0 1 0 11 11Z"/>',
+  };
+  const svg = path => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+  const label = value => value[0].toUpperCase() + value.slice(1);
+  const control = document.createElement('div');
   control.className = 'theme-switch';
-  control.title = 'Appearance';
-  control.innerHTML = `<svg class="theme-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <g class="theme-system"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></g>
-    <g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
-    <path class="theme-moon" d="M20.7 14.3A9 9 0 0 1 9.7 3.3a9 9 0 1 0 11 11Z"/>
-  </svg>
-  <select id="appearance" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
-  <svg class="theme-arrow" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg>`;
-  control.querySelector('select').value = document.documentElement.dataset.appearance || 'system';
+  control.innerHTML = `
+    <button type="button" id="appearance" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu"></button>
+    <div id="theme-menu" role="menu" aria-label="Appearance" hidden>
+      <div class="theme-heading" aria-hidden="true">Appearance</div>
+      ${Object.entries(icons).map(([value, path]) => `
+        <button type="button" role="menuitemradio" tabindex="-1" value="${value}">
+          ${svg(path)}${label(value)}<span class="theme-check">${svg('<path d="m5 12 4 4L19 6" stroke-width="3"/>')}</span>
+        </button>`).join('')}
+    </div>`;
+  const trigger = control.querySelector('#appearance');
+  const menu = control.querySelector('#theme-menu');
+  const options = [...menu.querySelectorAll('button')];
+  function sync() {
+    const value = root.dataset.appearance || 'system';
+    trigger.value = value;
+    trigger.setAttribute('aria-label', `Appearance: ${label(value)}`);
+    trigger.innerHTML = `${svg(icons[value])}<span>${label(value)}</span>${svg('<path d="m6 9 6 6 6-6"/>')}`;
+    for (const option of options) option.setAttribute('aria-checked', String(option.value === value));
+  }
+  sync();
+  // The first-paint script also updates the choice after tab sync and history navigation.
+  new MutationObserver(sync).observe(root, { attributes:true, attributeFilter:['data-appearance'] });
+  function open(option) {
+    trigger.setAttribute('aria-expanded', 'true');
+    menu.hidden = false;
+    (option || options.find(item => item.value === trigger.value)).focus({preventScroll:true});
+  }
+  function close(restore = false) {
+    menu.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    if (restore) trigger.focus({preventScroll:true});
+  }
+  trigger.addEventListener('click', () => menu.hidden ? open() : close(true));
+  trigger.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    open(e.key === 'ArrowDown' ? options[0] : options.at(-1));
+  });
+  for (const option of options) option.addEventListener('click', () => {
+    trigger.value = option.value;
+    trigger.dispatchEvent(new Event('change', {bubbles:true}));
+    close(true);
+  });
+  menu.addEventListener('mousedown', e => e.preventDefault()); // Safari: keep clicks from stealing focus mid-navigation
+  menu.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
+    if (e.key === 'Tab') { close(true); return; } // default navigation continues from the trigger
+    const i = options.indexOf(document.activeElement);
+    const next = { ArrowDown:(i+1)%options.length, ArrowUp:(i+options.length-1)%options.length, Home:0, End:options.length-1 }[e.key];
+    if (typeof next === 'number') { e.preventDefault(); options[next].focus({preventScroll:true}); }
+  });
+  document.addEventListener('pointerdown', e => { if (!menu.hidden && !control.contains(e.target)) close(); });
+  control.addEventListener('focusout', e => { if (!menu.hidden && !control.contains(e.relatedTarget)) close(); });
   document.querySelector('.live-top .mode-chip').append(control);
 }
 function boot() {
