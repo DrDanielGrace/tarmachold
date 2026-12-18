@@ -12,7 +12,7 @@ not a production system.
 
 [Try the passenger pass](https://hackathon.creativegrace.tech/tarmachold/) | [Cafe scanner](https://hackathon.creativegrace.tech/tarmachold/?view=cafe) | [60-second public testnet demo](https://hackathon.creativegrace.tech/tarmachold/TarmacHold-live.mp4) | [Paid receipt](https://hackathon.creativegrace.tech/tarmachold/?proof=0x4777cceb037ba9b0a79fc7db8ebfd3823ac97a9e37e874a05915dba80786c44c) | [Cancelled receipt](https://hackathon.creativegrace.tech/tarmachold/?proof=0x00a62a4d7552ea203f9f3a290e8fe353fad98d2d670c97e59671319eb74b9a19)
 
-The public pass uses **real Fiber on CKB testnet**, not a simulation or mainnet. CG 218, the automatic demo sponsor, the people and the physical handoff are staged. No wallet, funds or credentials are needed. The 60-second video is a captioned sequence of public-site screenshots; the cafe decoded a QR image in a separate browser session, not a physical camera.
+The public pass uses **real Fiber on CKB testnet**, not a simulation or mainnet. CG Airlines is the fictional sponsor of flight CG 218. The people and physical handoff are staged. No wallet, funds or credentials are needed. The 60-second video is a captioned sequence of public-site screenshots; the cafe decoded a QR image in a separate browser session, not a physical camera.
 
 1. **Claim my pack** reserves 1 test CKB for up to two minutes. Look for `Received` at the cafe and `Inflight` at the sponsor. This is not payment.
 2. On one phone, choose **Release at counter** and confirm. Or open the cafe scanner on a second device and scan **Show pickup QR** at handoff. Anyone with the QR can release this payment. Never publish it.

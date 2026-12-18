@@ -25,7 +25,7 @@ a.hiw-btn{display:flex;align-items:center}
 .node-dot{width:11px;height:11px;border-radius:50%;margin-bottom:2px}
 .node-dot.sponsor{background:var(--cobalt1);box-shadow:0 0 9px #4168D6AA}
 .node-dot.cafe{background:var(--gold);box-shadow:0 0 9px #FFD466AA}
-.node-name{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.node-name{text-transform:none;letter-spacing:.01em;font-size:12px;font-weight:650;text-align:center}
 .node-bal{font-family:'IBM Plex Mono',monospace;font-size:23px;font-weight:600;color:#F4F1EB;font-variant-numeric:tabular-nums}
 .node-unit{font-size:10.5px;color:var(--muted)}
 .net-link{flex:1;position:relative;height:2px;margin:0 2px 18px}
@@ -241,3 +241,4 @@ a.cafe-active-note:hover{background:#253963}.cafe-active-note span:first-of-type
 .live-page #held-actions[hidden]{display:none}
 .live-page .activity-row{grid-template-columns:110px 110px 1fr auto 18px}
 @media(max-width:760px){.live-page .activity-row{grid-template-columns:78px 1fr auto;gap:6px}.live-page .ar-arrow{display:none}.ar-time{font-size:11px}}
+.pack-row .pack-price{white-space:normal;text-align:left;margin-left:0}

@@ -189,10 +189,10 @@ function shell() {
       <div class="dialog-inner">
         <button class="dialog-close" data-action="close-info" aria-label="Close">×</button>
         <h2>How this demo works</h2>
-        <p><strong>A fictional trip, real testnet.</strong> CG 218 Lagos–Abuja and the physical pickup are staged. The payment is a real CKB testnet hold of exactly 1 test CKB — test tokens with no cash value, capped per hour. This is not compensation, insurance or a waiver of any rights.</p>
-        <p><strong>One click, one hold.</strong> Claiming reserves 1 test CKB for 2 minutes from the demo sponsor to Gatehouse Cafe. Your browser creates a private release key and shares only its SHA-256 fingerprint. No login, no wallet, no cost to you.</p>
+        <p><strong>A fictional trip, real testnet.</strong> CG Airlines and its Lagos–Abuja flight CG 218 are fictional. The pickup is staged. The payment is a real CKB testnet hold of exactly 1 test CKB — test tokens with no cash value, capped per hour. This is not compensation, insurance or a waiver of any rights.</p>
+        <p><strong>One click, one hold.</strong> Claiming reserves 1 test CKB for 2 minutes from CG Airlines for Gatehouse Cafe. Your browser creates a private release key and shares only its SHA-256 fingerprint. No login, no wallet, no cost to you.</p>
         <p><strong>Pickup two ways.</strong> At the counter the cafe scans your QR on a second device — open <a id="cafe-url" target="_blank" rel="noopener noreferrer"></a> there — or you can confirm <strong>Release at counter</strong> on this phone after the pack is in front of you. The QR is the release key: anyone holding it can release the payment, so it stays hidden until pickup.</p>
-        <p><strong>Boarding first? Cancel.</strong> If boarding starts before pickup, cancel the hold instead — the sponsor keeps the test CKB. Holds are also cancelled automatically after 2 minutes; cancellation is only confirmed when both nodes agree.</p>
+        <p><strong>Boarding first? Cancel.</strong> If boarding starts before pickup, cancel the hold instead — CG Airlines keeps the test CKB. Holds are also cancelled automatically after 2 minutes; cancellation is only confirmed when both nodes agree.</p>
         <p><strong>Public receipts, private keys.</strong> Every order is visible by its public payment hash. The release key is sent at pickup, and the cancellation token only on cancellation. Neither appears on the public receipt.</p>
       </div>
     </dialog>
@@ -212,7 +212,7 @@ function shell() {
 function footerHTML() {
   return `
     <footer class="live-footer">
-      <span>Fictional flight · Real CKB testnet · No cash value</span>
+      <span>CG Airlines is fictional · Real CKB testnet · No cash value</span>
       <a href="${BASE}TarmacHold-live.mp4" target="_blank" rel="noopener noreferrer">Watch the live pickup · 60s ↗</a>
       <a href="https://github.com/DrDanielGrace/tarmachold" target="_blank" rel="noopener noreferrer">Source ↗</a>
       <a href="https://github.com/DrDanielGrace/tarmachold/blob/main/JUDGES.md" target="_blank" rel="noopener noreferrer">Judge guide ↗</a>
@@ -257,9 +257,9 @@ function renderNetwork() {
     <div class="net-card">
       <h3>Payment network</h3>
       <div class="net-nodes">
-        <div class="net-node"><span class="node-dot sponsor"></span><span class="node-name">Sponsor</span><span class="node-bal">${esc(b.channel.sponsorCkb ?? '—')}</span><span class="node-unit">test CKB</span></div>
+        <div class="net-node"><span class="node-dot sponsor"></span><span class="node-name">CG Airlines</span><span class="node-bal">${esc(b.channel.sponsorCkb ?? '—')}</span><span class="node-unit">test CKB</span></div>
         <div class="net-link" aria-hidden="true"><span class="net-dash ${moved ? 'moved' : ''}"></span></div>
-        <div class="net-node"><span class="node-dot cafe"></span><span class="node-name">Cafe</span><span class="node-bal">${esc(b.channel.cafeCkb ?? '—')}</span><span class="node-unit">test CKB</span></div>
+        <div class="net-node"><span class="node-dot cafe"></span><span class="node-name">Gatehouse Cafe</span><span class="node-bal">${esc(b.channel.cafeCkb ?? '—')}</span><span class="node-unit">test CKB</span></div>
       </div>
       <p class="net-state">${verified ? 'Private channel · 2 nodes verified' : b.channel.state === 'ready' ? 'Channel ready — verifying nodes' : 'Channel not ready'}</p>
       <p class="net-time">Observed ${esc(watTime(b.checkedAt, true))}${txOk ? ` · <a href="${esc(b.channel.txUrl)}" target="_blank" rel="noopener noreferrer">Funding on CKB ↗</a>` : ''}</p>
@@ -321,11 +321,11 @@ function renderPass(force = false) {
   if (!r) {
     const busy = state.board?.activeUntil;
     el.innerHTML = `
-      <div class="kicker">SPONSORED · GATE B4</div>
+      <div class="kicker">CG AIRLINES · CG 218</div>
       <h1>Flight delayed? Coffee&rsquo;s covered.</h1>
-      <div class="pack-row">${cafePack(76)}<div><strong>Coffee &amp; puff-puff</strong><span>Gatehouse Cafe · Gate B4</span><span class="pack-price">Sponsor pays 1 test CKB</span></div></div>
-      <p class="pass-note">Your travel desk covers the pack. The cafe gets paid only when you release it.</p>
-      <p class="pass-fine">Reserves 1 test CKB for 2 minutes.</p>
+      <div class="pack-row">${cafePack(76)}<div><strong>Coffee &amp; puff-puff</strong><span>Gatehouse Cafe · Gate B4</span><span class="pack-price">Courtesy of CG Airlines</span></div></div>
+      <p class="pass-note">Your pack is complimentary. Gatehouse Cafe gets paid only when you confirm pickup.</p>
+      <p class="pass-fine">CG Airlines reserves 1 test CKB for 2 minutes.</p>
       <button class="cta" data-action="claim" ${av.ok && !state.claiming && !state.owner && !state.uncertain ? '' : 'disabled'}>${state.claiming ? 'Reserving with the cafe…' : 'Claim my pack →'}</button>
       ${state.claiming ? '<div class="reserving-bar" aria-hidden="true"><span></span></div>' : ''}
       <p class="pass-fine dim">No wallet. You pay nothing.</p>
@@ -363,8 +363,8 @@ function renderPass(force = false) {
       <p class="pass-fine dim">Gatehouse Cafe · B4 · 1 test CKB · #${esc(r.ref)}</p>
       <div class="hold-timer"><span class="timer-num" data-countdown>–:––</span><span class="timer-label">Held, not paid · time left</span></div>
       <div class="hold-status">
-        <span class="hs-row"><span class="hs-label">Cafe</span><span class="hs-val">${esc(r.invoiceStatus ?? 'checking')}</span></span>
-        <span class="hs-row"><span class="hs-label">Sponsor</span><span class="hs-val">${esc(r.paymentStatus ?? 'checking')}</span></span>
+        <span class="hs-row"><span class="hs-label">Gatehouse Cafe</span><span class="hs-val">${esc(r.invoiceStatus ?? 'checking')}</span></span>
+        <span class="hs-row"><span class="hs-label">CG Airlines</span><span class="hs-val">${esc(r.paymentStatus ?? 'checking')}</span></span>
       </div>
       <div class="pass-actions" id="held-actions">
         <button class="cta" data-action="show-qr" type="button">Show pickup QR</button>
@@ -405,13 +405,13 @@ function renderPass(force = false) {
     <h1>${paid ? 'Enjoy your pack!' : cancelled ? (r.expired ? 'The hold expired.' : 'Boarding came first.') : 'Something went wrong.'}</h1>
     <div class="stamp ${paid ? 'paid' : cancelled ? 'cancelled' : 'failed'}">${paid ? 'PAID' : cancelled ? 'CANCELLED' : 'FAILED'}</div>
     ${paid ? `
-      <p class="pass-note">The sponsor paid Gatehouse Cafe 1 test CKB. You paid nothing.</p>
+      <p class="pass-note">CG Airlines paid Gatehouse Cafe 1 test CKB. You paid nothing.</p>
       ${after ? `<div class="balance-proof">
-        <div class="bp-row"><span>Sponsor</span><span class="bp-num">${esc(ckb(before.sponsor))} → ${esc(ckb(after.sponsor))}</span></div>
-        <div class="bp-row"><span>Cafe</span><span class="bp-num">${esc(ckb(before.cafe))} → ${esc(ckb(after.cafe))}</span></div>
+        <div class="bp-row"><span>CG Airlines</span><span class="bp-num">${esc(ckb(before.sponsor))} → ${esc(ckb(after.sponsor))}</span></div>
+        <div class="bp-row"><span>Gatehouse Cafe</span><span class="bp-num">${esc(ckb(before.cafe))} → ${esc(ckb(after.cafe))}</span></div>
         <div class="bp-row dim"><span>Measured</span><span class="bp-num">${esc(r.invoiceStatus ?? '—')} / ${esc(r.paymentStatus ?? '—')}</span></div>
       </div>` : r.shared
-        ? `<p class="pass-fine dim">Shared channel: use the invoice and payment statuses for this order.</p><p class="pass-fine">Cafe ${esc(r.invoiceStatus ?? '—')} · Sponsor ${esc(r.paymentStatus ?? '—')}</p>`
+        ? `<p class="pass-fine dim">Shared channel: use the invoice and payment statuses for this order.</p><p class="pass-fine">Gatehouse Cafe ${esc(r.invoiceStatus ?? '—')} · CG Airlines ${esc(r.paymentStatus ?? '—')}</p>`
         : '<p class="pass-fine dim">Balance measurement unavailable for this order.</p>'}
       ${state.duplicateWarn ? '<p class="pass-warn">This code was scanned more than once. Only one payment ever moved.</p>' : ''}` : ''}
     ${cancelled ? `<p class="pass-note">${r.expired ? 'The pickup window ended before release.' : 'The hold was cancelled.'} Nothing was paid.${r.deltas && ['sponsor', 'cafe'].every(k => BigInt(r.deltas[k]) === 0n) ? ' Both balances confirmed unchanged.' : ''}</p>` : ''}
@@ -561,8 +561,8 @@ function confirmPickup(cancel) {
     </div>
     <div class="decision-body">
       <h2 id="decision-title">${cancel ? 'Boarding already?' : 'Ready for pickup?'}</h2>
-      <p id="decision-note">${cancel ? 'Cancel your coffee &amp; puff-puff reservation? Your sponsor keeps the funds and this pass stops working.' : 'Confirm only when your coffee &amp; puff-puff is ready. This pays the cafe immediately.'}</p>
-      <div class="decision-total"><span>${cancel ? 'Hold to cancel' : 'Sponsor pays'}</span><strong>1 test CKB</strong></div>
+      <p id="decision-note">${cancel ? 'Cancel your coffee &amp; puff-puff reservation? CG Airlines keeps the funds and this pass stops working.' : 'Confirm only when your coffee &amp; puff-puff is ready. This pays the cafe immediately.'}</p>
+      <div class="decision-total"><span>${cancel ? 'Hold to cancel' : 'CG Airlines pays'}</span><strong>1 test CKB</strong></div>
       <div class="decision-total"><span>You pay</span><strong>Nothing</strong></div>
       <button type="button" class="cta" data-verdict="yes">${cancel ? 'Cancel reservation' : 'Confirm pickup'}</button>
       <button type="button" class="decision-back" autofocus>${cancel ? 'Keep my pack' : 'Not yet'}</button>
@@ -823,14 +823,14 @@ async function renderProof(force = false) {
       <div class="proof-hash"><span class="ph-label">Payment hash</span><code class="ph-value">${esc(r.hash)}</code></div>
       <div class="proof-grid">
         <div class="proof-row"><span>Stage</span><strong>${esc(r.stage)}${r.expired ? ' (expired)' : ''}</strong></div>
-        <div class="proof-row"><span>Cafe invoice</span><strong>${esc(r.invoiceStatus ?? '—')}</strong></div>
-        <div class="proof-row"><span>Sponsor payment</span><strong>${esc(r.paymentStatus ?? '—')}</strong></div>
+        <div class="proof-row"><span>Gatehouse Cafe invoice</span><strong>${esc(r.invoiceStatus ?? '—')}</strong></div>
+        <div class="proof-row"><span>CG Airlines payment</span><strong>${esc(r.paymentStatus ?? '—')}</strong></div>
         <div class="proof-row"><span>Created</span><strong>${esc(watDateTime(r.createdAt))}</strong></div>
         <div class="proof-row"><span>Updated</span><strong>${esc(watDateTime(r.updatedAt))}</strong></div>
         ${fee != null ? `<div class="proof-row"><span>Routing fee</span><strong>${esc(fee)} test CKB</strong></div>` : ''}
         ${after ? `
-        <div class="proof-row"><span>Sponsor balance</span><strong>${esc(ckb(before.sponsor))} → ${esc(ckb(after.sponsor))}</strong></div>
-        <div class="proof-row"><span>Cafe balance</span><strong>${esc(ckb(before.cafe))} → ${esc(ckb(after.cafe))}</strong></div>` : ''}
+        <div class="proof-row"><span>CG Airlines balance</span><strong>${esc(ckb(before.sponsor))} → ${esc(ckb(after.sponsor))}</strong></div>
+        <div class="proof-row"><span>Gatehouse Cafe balance</span><strong>${esc(ckb(before.cafe))} → ${esc(ckb(after.cafe))}</strong></div>` : ''}
       </div>
       ${r.shared ? '<p class="pass-note">Other reservations overlapped this one. Channel totals are shared; these statuses are for this payment hash only.</p>' : ''}
       ${txUrl ? `<p class="proof-funding"><a href="${esc(txUrl)}" target="_blank" rel="noopener noreferrer">Funding on CKB ↗</a> — channel funding is on-chain. Pickups happen inside Fiber.</p>` : ''}

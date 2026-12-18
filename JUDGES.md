@@ -6,11 +6,11 @@
 
 ## The pitch
 
-A Lagos passenger is waiting through a 135-minute delay. A travel desk will cover coffee and puff-puff, but boarding might start before pickup. TarmacHold lets a cafe see that funds are held before serving. The traveler controls release without installing a wallet. If boarding starts first, cancel the hold instead of paying for an unused voucher.
+A Lagos passenger is waiting through a 135-minute delay. CG Airlines, a fictional airline, will cover coffee and puff-puff, but boarding might start before pickup. TarmacHold lets a cafe see that funds are held before serving. The traveler controls release without installing a wallet. If boarding starts first, cancel the hold instead of paying for an unused voucher.
 
 ## Try it without credentials
 
-The hosted pass uses real Fiber hold invoices on CKB testnet — not a simulation, not mainnet. The automatic demo sponsor covers each pack; you never need funds, a wallet or a login.
+The hosted pass uses real Fiber hold invoices on CKB testnet — not a simulation, not mainnet. CG Airlines covers each pack automatically; you never need funds, a wallet or a login.
 
 1. Open the [passenger pass](https://hackathon.creativegrace.tech/tarmachold/) and choose **Claim my pack**. This reserves 1 test CKB for up to two minutes — a hold, not a payment.
 2. On one phone, choose **Release at counter** and confirm. Or open the [cafe scanner](https://hackathon.creativegrace.tech/tarmachold/?view=cafe) on a second device and scan **Show pickup QR**. The QR carries the release key: never publish it.
