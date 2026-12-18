@@ -242,3 +242,39 @@ a.cafe-active-note:hover{background:#253963}.cafe-active-note span:first-of-type
 .live-page .activity-row{grid-template-columns:110px 110px 1fr auto 18px}
 @media(max-width:760px){.live-page .activity-row{grid-template-columns:78px 1fr auto;gap:6px}.live-page .ar-arrow{display:none}.ar-time{font-size:11px}}
 .pack-row .pack-price{white-space:normal;text-align:left;margin-left:0}
+:root[data-theme=dark]{color-scheme:dark}
+.theme-switch{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:50%;color:var(--gold);background:#ffd46610;border:1px solid #ffd46644}
+.theme-switch:hover{background:#ffd46624}
+.theme-moon,[data-theme=light] .theme-sun{display:none}
+[data-theme=light] .theme-moon{display:block}
+@media(prefers-reduced-motion:no-preference){.theme-switch svg{transition:transform .2s ease}.theme-switch:hover svg{transform:rotate(-16deg)}}
+:root[data-theme=light]{color-scheme:light;--muted:#50617b;--day-ink:#142449;--day-accent:#2448a3;--day-line:#d3deef;--day-lift:0 10px 28px #1b3f8510}
+[data-theme=light] body{background:radial-gradient(ellipse at 88% 0,#fff5d9,transparent 42%),radial-gradient(ellipse at 12% 8%,#dceaff,transparent 58%),#f4f7fc;color:var(--day-ink)}
+[data-theme=light] body::before{background-image:radial-gradient(#345b9626 1px,transparent 1px)}
+[data-theme=light] .theme-switch{background:#ffffffb8;border-color:#b9cbe7;color:var(--day-accent)}
+[data-theme=light] .theme-switch:hover,[data-theme=light] .hiw-btn:hover{background:#dce7fc}
+[data-theme=light] :is(.brand,.hiw-btn,.cafe-title,.node-bal,.proof-guide strong,.net-state,.ar-amount){color:var(--day-ink)}
+[data-theme=light] .brand svg path{fill:var(--day-accent)}
+[data-theme=light] .fiber-chip{color:#874907}
+[data-theme=light] .fiber-chip.chip-ok,[data-theme=light] .ar-stage.paid{color:#12653f}
+[data-theme=light] .fiber-chip .dot.ok{background:#159258}
+[data-theme=light] .ticket{filter:drop-shadow(0 16px 26px #17346624)}
+[data-theme=light] :is(.net-card,.proof-guide,.counter-grid .cafe-active,.activity-row){background:#ffffffeb;border:1px solid var(--day-line);color:var(--day-ink);box-shadow:var(--day-lift)}
+[data-theme=light] .proof-card{box-shadow:var(--day-lift);border:1px solid var(--day-line)}
+[data-theme=light] :is(.net-card h3,.proof-guide h3,.pg-no,.pg-latest,.net-time a,.activity-title,.activity-empty a,.ar-ref,.ar-arrow,.live-footer a,.counter-head .gate-code,.queue-head b,.cafe-active-note span:first-of-type){color:var(--day-accent)}
+[data-theme=light] :is(.pg-no,.queue-head b,.cafe-active-note){background:#edf3ff;border-color:#c9dafa}
+[data-theme=light] .net-dash{border-color:#859ccd}
+[data-theme=light] .net-dash.moved{border-color:var(--day-accent)}
+[data-theme=light] :is(.proof-guide li span:not(.pg-no),.pg-note,.queue-empty,.cafe-active-note.dim){color:var(--muted)}
+[data-theme=light] :is(.ar-stage.failed,.ar-stage.cancelled){color:#ac392e}
+[data-theme=light] :is(.ar-stage.held,.ar-stage.reserving){color:#8c5000}
+[data-theme=light] :is(.queue-empty,.live-footer){border-color:var(--day-line)}
+[data-theme=light] .live-footer a:hover{text-decoration:underline}
+[data-theme=light] a.cafe-active-note{color:var(--day-ink);border-left-color:var(--blue)}
+[data-theme=light] :is(.activity-row,a.cafe-active-note):hover{background:#e1ecff;border-color:#8ca8df}
+[data-theme=light] .counter-station{color:#fff;box-shadow:var(--day-lift)}
+[data-theme=light] .counter-station .scan-checking{color:#fff}
+[data-theme=light] :focus-visible{outline-color:var(--blue)}
+[data-theme=light] :is(.counter-station,.decision-sky) :focus-visible{outline-color:var(--gold)}
+@media(max-width:760px){.live-top .mode-chip{column-gap:6px}.theme-switch{width:38px;height:38px}}
+@media(max-width:379px){header.live-top{display:grid;grid-template-columns:auto 1fr;grid-template-rows:25px 20px;gap:0 4px;margin-bottom:12px}.live-top .mode-chip{display:contents}.live-top .brand{grid-area:1/1}.live-top .fiber-chip{grid-area:2/1;justify-self:center}.live-top .hiw-btn,.live-top .theme-switch{grid-row:1/3;justify-self:end;white-space:nowrap}.live-top .pass-link{grid-column:2}.live-top [data-help-label]{grid-column:3}.live-top .theme-switch{grid-column:4}}

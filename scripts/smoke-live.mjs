@@ -185,6 +185,22 @@ try {
   await page.waitForSelector('text=Your pack is reserved.', { timeout: 9000 });
   ok('reload recovers the held pass');
 
+  const beforeTheme = gw.state.posts;
+  const themeButton = page.getByRole('button', {name:'Switch to light mode'});
+  await themeButton.focus();
+  await page.keyboard.press('Enter');
+  const themeTab = await ctx.newPage();
+  await themeTab.goto(BASE + '?view=cafe', {waitUntil:'networkidle'});
+  await themeTab.getByRole('button',{name:'Switch to dark mode'}).waitFor({timeout:5000});
+  await themeTab.screenshot({path:'.data/light-cafe.png',fullPage:true});
+  await page.reload({waitUntil:'networkidle'});
+  await page.waitForSelector('text=Your pack is reserved.',{timeout:9000});
+  await page.getByRole('button',{name:'Switch to dark mode'}).waitFor({timeout:5000});
+  await themeTab.getByRole('button',{name:'Switch to dark mode'}).click();
+  await themeButton.waitFor({timeout:5000});
+  ok('theme persists, syncs and leaves the hold untouched',gw.state.posts === beforeTheme && await page.locator('[data-countdown]').count() === 1);
+  await themeTab.close();
+
   // show QR only on deliberate action; harvest in memory for the cafe
   await page.click('button[data-action="show-qr"]');
   await page.waitForSelector('#qr-mount canvas', { timeout: 5000 });
@@ -271,6 +287,9 @@ try {
   ok('proof card renders in virgin context');
   ok('proof shows full hash', (await vp.locator('.ph-value').innerText()) === paidHash);
   ok('proof has no spending controls', await vp.locator('button[data-action="claim"]').count() === 0 && await vp.locator('button[data-action="release"]').count() === 0);
+  await vp.locator('.theme-switch').click();
+  ok('light proof: no horizontal scroll', await noXScroll(vp));
+  await vp.screenshot({ path: '.data/day-proof.png', fullPage: true });
   const checksBefore = gw.state.checkCalls;
   await vp.click('button[data-action="proof-recheck"]');
   await vp.waitForSelector('.proof-check', { timeout: 6000 });
@@ -379,6 +398,14 @@ try {
     return { fontSize: parseFloat(cs.fontSize), width: r.width, text: el.textContent.trim() };
   }));
   ok('phone header links have nonzero size and width', linkMetrics.length >= 2 && linkMetrics.every((m) => m.fontSize > 8 && m.width > 10 && m.text.length > 0));
+  await hp.locator('.theme-switch').click();
+  for (const w of [390, 320, 1440]) {
+    await hp.setViewportSize({ width: w, height: 900 });
+    await hp.waitForTimeout(150);
+    ok(`light mode: no horizontal scroll at ${w}`, await noXScroll(hp));
+    ok(`light mode: switch visible at ${w}`, await hp.locator('.theme-switch').isVisible());
+    await hp.screenshot({ path: `.data/day-${w}.png`, fullPage: true });
+  }
   await hctx.close();
 
 // ---------- concurrent-queue fixture: two active holds + terminal history ----------
