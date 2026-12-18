@@ -322,7 +322,7 @@ function renderPass(force = false) {
     const busy = state.board?.activeUntil;
     el.innerHTML = `
       <div class="kicker">CG AIRLINES · CG 218</div>
-      <h1>Flight delayed? Coffee&rsquo;s covered.</h1>
+      <h1>Flight delayed?<br>Coffee&rsquo;s covered.</h1>
       <div class="pack-row">${cafePack(76)}<div><strong>Coffee &amp; puff-puff</strong><span>Gatehouse Cafe · Gate B4</span><span class="pack-price">Courtesy of CG Airlines</span></div></div>
       <p class="pass-note">Your pack is complimentary. Gatehouse Cafe gets paid only when you confirm pickup.</p>
       <p class="pass-fine">CG Airlines reserves 1 test CKB for 2 minutes.</p>
@@ -468,7 +468,7 @@ function renderActivity() {
   if (key === activityKey) return; // no redraw — no focus theft
   activityKey = key;
   el.innerHTML = `
-    <h2 class="activity-title">${cafe ? 'Previous reservations' : 'Recent Fiber transactions'} · open a receipt</h2>
+    <h2 class="activity-title">${cafe ? 'Previous reservations' : 'Recent Fiber transactions'}<span class="activity-hint">Select a row for its receipt</span></h2>
     ${rows.length === 0 ? `<p class="activity-empty">${cafe ? 'Completed reservations will appear here.' : `No public orders yet. Watch the <a href="${BASE}TarmacHold-live.mp4" target="_blank" rel="noopener noreferrer">60-second live pickup ↗</a>.`}</p>` : `
     <div class="activity-rows">${rows.map((row) => `
       <a class="activity-row" href="${esc(receiptUrl(row.hash))}">
@@ -959,34 +959,19 @@ async function onCafeScan(payload) {
 
 // ---------------- boot ----------------
 function mountTheme() {
-  const key = 'tarmachold-theme';
-  const root = document.documentElement;
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'theme-switch';
-  button.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  const control = document.createElement('label');
+  control.className = 'theme-switch';
+  control.title = 'Appearance';
+  control.innerHTML = `<svg class="theme-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <g class="theme-system"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></g>
     <g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
     <path class="theme-moon" d="M20.7 14.3A9 9 0 0 1 9.7 3.3a9 9 0 1 0 11 11Z"/>
-  </svg>`;
-  function apply(value) {
-    const light = value === 'light';
-    root.dataset.theme = light ? 'light' : 'dark';
-    button.title = `Switch to ${light ? 'dark' : 'light'} mode`;
-    button.setAttribute('aria-label', button.title);
-  }
-  let initial;
-  try { initial = localStorage.getItem(key); } catch { /* Storage may be disabled. */ }
-  apply(initial);
-  button.addEventListener('click', () => {
-    apply(root.dataset.theme === 'light' ? 'dark' : 'light');
-    try { localStorage.setItem(key, root.dataset.theme); } catch { /* Keep the tab preference. */ }
-  });
-  window.addEventListener('storage', event => {
-    if (event.key === key || event.key === null) apply(event.newValue);
-  });
-  document.querySelector('.live-top .mode-chip').append(button);
+  </svg>
+  <select id="appearance" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+  <svg class="theme-arrow" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg>`;
+  control.querySelector('select').value = document.documentElement.dataset.appearance || 'system';
+  document.querySelector('.live-top .mode-chip').append(control);
 }
-
 function boot() {
   shell();
   mountTheme();
