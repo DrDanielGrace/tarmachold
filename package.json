@@ -9,7 +9,10 @@
     "start": "node server.mjs",
     "test": "node --test test/*.test.mjs",
     "build:public": "vite build --mode walkthrough --outDir dist-public && node -e \"for (const name of ['TarmacHold-testnet.mp4','TarmacHold-demo.mp4']) require('node:fs').copyFileSync('evidence/'+name,'dist-public/'+name)\"",
-    "test:public": "node scripts/smoke-public.mjs"
+    "test:public": "node scripts/smoke-public.mjs",
+    "build:live": "vite build --mode live --outDir dist-live && node -e \"for (const name of ['TarmacHold-testnet.mp4','TarmacHold-demo.mp4','TarmacHold-live.mp4']) require('node:fs').copyFileSync('evidence/'+name,'dist-live/'+name)\"",
+    "test:live": "node scripts/smoke-live.mjs",
+    "start:live": "node public.mjs"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "latest",

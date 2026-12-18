@@ -6,7 +6,8 @@ import './style.css';
 import { createIcons, Building2, User, Store, CircleHelp, X, ChevronDown, ShieldCheck, Camera, ImageUp, ExternalLink } from 'lucide';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
-import { wingMark, lagosScene, cafePack, planeIcon } from './art.js';
+import { wingMark, cafePack } from './art.js';
+import { flightHTML } from './flight.js';
 import { railHTML, ledgerHTML, ledgerRowDialogHTML } from './desk.js';
 
 const hosted = import.meta.env.MODE === 'walkthrough';
@@ -317,12 +318,6 @@ setInterval(() => {
 
 // ---------- render ----------
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-
-function splitFlap(word) {
-  const cls = state.flapPlayed ? 'settled' : '';
-  return `<div class="splitflap ${cls}" aria-label="${word}">${word.split('').map((ch, i) =>
-    `<span style="animation-delay:${i * 70}ms">${ch}</span>`).join('')}</div>`;
-}
 
 function stepInfo(trip) {
   const order = { offer: 1, approved: 2, reserving: 0, held: 3, settling: 0, paid: 4, cancelling: 0, cancelled: 4, failed: 4 };
@@ -661,31 +656,9 @@ const VIEW_META = {
 };
 
 function ticketHTML() {
-  const mobile = typeof matchMedia !== 'undefined' && matchMedia('(max-width:760px)').matches;
   return `
     <article class="ticket">
-      <section class="flight" aria-label="Flight details">
-        <div class="flight-top">
-          <div><div class="flt-no">CG 218</div><div class="flt-date">18 DEC</div></div>
-          ${splitFlap('DELAYED')}
-        </div>
-        <div class="route">
-          <div class="airport-code">LOS</div>
-          <div class="route-mid" aria-hidden="true">
-            <svg class="route-arc" viewBox="0 0 100 60" preserveAspectRatio="none">
-              <path class="dash" d="M 6 54 Q 50 2, 100 46" vector-effect="non-scaling-stroke"/>
-            </svg>
-            <div class="plane-flight" aria-hidden="true">${planeIcon()}</div>
-          </div>
-          <div class="airport-code">ABV</div>
-        </div>
-        <div class="cities"><span>Lagos</span><span>Abuja</span></div>
-        <div class="scene-wrap">${lagosScene(mobile ? { viewBox: '0 85 560 204', par: 'none' } : { viewBox: '0 53 560 247', par: 'none' })}</div>
-        <div class="flight-meta">
-          <span class="dep">Departure&nbsp; <s>14:00</s> <span class="newtime">16:15 WAT</span> <span class="plus">+135 min</span></span>
-          <span class="gate">Gate B4</span>
-        </div>
-      </section>
+      ${flightHTML(state.flapPlayed)}
       <section class="stub" aria-label="Refreshment pass">
         ${stubContent()}
       </section>

@@ -1,0 +1,40 @@
+{
+  "network": "CKB Fiber testnet",
+  "method": "Separate browser contexts, QR image decoded in memory. Second scan rejected as already redeemed.",
+  "funding": "https://pudge.explorer.nervos.org/transaction/0x81a91a6495c79db0f2ecf01c150f8fa62ca83d82f82d045ddf04ef1b12fc6e33",
+  "held": {
+    "hash": "0x4777cceb037ba9b0a79fc7db8ebfd3823ac97a9e37e874a05915dba80786c44c",
+    "invoiceStatus": "Received",
+    "paymentStatus": "Inflight",
+    "fee": "0x0",
+    "checkedAt": "2026-12-18T20:29:39.567Z"
+  },
+  "receipt": {
+    "hash": "0x4777cceb037ba9b0a79fc7db8ebfd3823ac97a9e37e874a05915dba80786c44c",
+    "ref": "4777cceb",
+    "stage": "paid",
+    "amount": "1",
+    "createdAt": "2026-12-18T20:29:38.082Z",
+    "expiresAt": "2026-12-18T20:31:38.447Z",
+    "updatedAt": "2026-12-18T20:29:45.490Z",
+    "invoiceStatus": "Paid",
+    "paymentStatus": "Success",
+    "fee": "0x0",
+    "expired": false,
+    "before": {
+      "sponsor": "39800000000",
+      "cafe": "200000000"
+    },
+    "deltas": {
+      "sponsor": "-100000000",
+      "cafe": "100000000"
+    }
+  },
+  "final": {
+    "hash": "0x4777cceb037ba9b0a79fc7db8ebfd3823ac97a9e37e874a05915dba80786c44c",
+    "invoiceStatus": "Paid",
+    "paymentStatus": "Success",
+    "fee": "0x0",
+    "checkedAt": "2026-12-18T20:29:49.526Z"
+  }
+}

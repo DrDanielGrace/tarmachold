@@ -2,7 +2,7 @@
 
 **Team:** TarmacHold - [Daniel Grace](https://github.com/DrDanielGrace), solo builder (product, design and engineering). AI tools assisted development and testing. This is a new hackathon prototype, not an airline service.
 
-[Try it](https://hackathon.creativegrace.tech/tarmachold/) | [90-second demo](https://hackathon.creativegrace.tech/tarmachold/TarmacHold-demo.mp4) | [Source and setup](README.md) | [Rules](https://talk.nervos.org/t/11371/1)
+[Try the passenger pass](https://hackathon.creativegrace.tech/tarmachold/) | [60-second public testnet demo](https://hackathon.creativegrace.tech/tarmachold/TarmacHold-live.mp4) | [Cafe scanner](https://hackathon.creativegrace.tech/tarmachold/?view=cafe) | [Source and setup](README.md) | [Rules](https://talk.nervos.org/t/11371/1)
 
 ## The pitch
 
@@ -10,12 +10,16 @@ A Lagos passenger is waiting through a 135-minute delay. A travel desk will cove
 
 ## Try it without credentials
 
-1. In a current browser, choose **Approve refreshment**. Leave the sponsor tab open. Approval alone does not start payment.
-2. Use **Open passenger pass** in the same browser profile. Choose **Claim my pack**, then **Show pickup QR**. This is a reservation, not a payment.
-3. Choose **Simulate cafe scan**, or open **Open cafe** from the sponsor tab and use a QR image from the passenger tab. The barcode carries the release key: never publish it. Check the receipt and the sponsor's **Recent transactions** row.
-4. Start a new trip, approve and claim again. Select **Boarding started - cancel** before release. Compare the two outcomes. A different browser profile has its own history.
+The hosted pass uses real Fiber hold invoices on CKB testnet — not a simulation, not mainnet. The automatic demo sponsor covers each pack; you never need funds, a wallet or a login.
 
-The public build runs the UI, QR generation and decoding, timers and order logic in the browser. It simulates both nodes and balances. The flight, sponsor, cafe, people and physical handoff are staged. The video starts with this interactive walkthrough; at 0:30 it switches to captioned screenshots of separate real Fiber testnet runs. No login or test funds are needed to judge the hosted flow.
+1. Open the [passenger pass](https://hackathon.creativegrace.tech/tarmachold/) and choose **Claim my pack**. This reserves 1 test CKB for up to two minutes — a hold, not a payment.
+2. On one phone, choose **Release at counter** and confirm. Or open the [cafe scanner](https://hackathon.creativegrace.tech/tarmachold/?view=cafe) on a second device and scan **Show pickup QR**. The QR carries the release key: never publish it.
+3. Open the full receipt and choose **Recheck both nodes** — fresh `Paid` / `Success` statuses for the same hash, plus the measured balance movement. Share the receipt link, not the QR.
+4. For the other outcome, choose **New pass**, claim again, then **Boarding started — cancel**. `Cancelled` / `Failed` means nothing settled.
+
+Only one demo hold runs at a time; if the slot is busy the page keeps checking and you can inspect a linked receipt meanwhile. If the nodes are down, claims stop — there is no simulation fallback. CG 218, the sponsor, the people and the physical handoff are staged.
+
+Recorded evidence, measured on the live public service: [paid receipt](https://hackathon.creativegrace.tech/tarmachold/?proof=0x4777cceb037ba9b0a79fc7db8ebfd3823ac97a9e37e874a05915dba80786c44c) and [cancelled receipt](https://hackathon.creativegrace.tech/tarmachold/?proof=0x00a62a4d7552ea203f9f3a290e8fe353fad98d2d670c97e59671319eb74b9a19). The [legacy 90-second video](https://hackathon.creativegrace.tech/tarmachold/TarmacHold-demo.mp4) is older material: its first 30 seconds are the browser simulation walkthrough, the rest private testnet proof. The earlier 60-second `TarmacHold-testnet.mp4` is also an older private run; the current video is `TarmacHold-live.mp4`.
 
 ## What Fiber does
 
@@ -23,13 +27,22 @@ A database can mark a voucher used. The Fiber hold makes transfer between the tw
 
 The [funding transaction](https://pudge.explorer.nervos.org/transaction/0x81a91a6495c79db0f2ecf01c150f8fa62ca83d82f82d045ddf04ef1b12fc6e33) is on CKB testnet. Individual payments are off-chain. The linked JSON files are captured node observations, not independently signed proofs. Balances are local to each side of one private direct channel. 100,000,000 shannons = 1 CKB.
 
+### Current public runs (hosted service)
+
+| Order | Check | Sponsor / cafe (test CKB) |
+| --- | --- | --- |
+| [4777cceb](evidence/public-pickup.json) | QR image decoded in a separate browser session; Paid / Success. Second scan rejected Already redeemed — no extra movement. | 398 / 2 to 397 / 3 |
+| [00a62a4d](evidence/public-cancellation.json) | Boarding cancellation before pickup; Cancelled / Failed, deltas exactly zero. | 397 / 3 unchanged |
+
+### Older private runs (pre-launch loopback nodes)
+
 | Order | Check | Sponsor / cafe (test CKB) |
 | --- | --- | --- |
 | [48dddcac](evidence/testnet-pickup.json) | Wrong key rejected; correct QR produced Paid / Success | 400 / 0 to 399 / 1 |
 | [075d7440](evidence/testnet-cancellation.json) | Wrong key rejected at cafe node; Cancelled / Failed (InvoiceCancelled), no outstanding hold | 399 / 1 unchanged |
 | [29e62838](evidence/testnet-counter.json) | Dismissal left the hold intact. Confirmed release paid once; repeat scan warned Already redeemed. | 399 / 1 to 398 / 2, then unchanged |
 
-Source map: [UI and QR](src/main.js), [hosted store](src/walkthrough.js), [HTTP service](server.mjs), [order transitions](server/service.mjs), [SQLite persistence](server/store.mjs), [real and simulated adapters](server/fiber.mjs), [channel observations](server/network.mjs), [tests](test/). See [run and test instructions](README.md) for commands and example configuration.
+Source map: [live passenger/cafe/receipt UI](src/live.js), [cafe QR scanner](src/counter.js), [public gateway](public.mjs), [public endpoints and rate limits](server/public.mjs), [order state machine](server/service.mjs), [SQLite persistence](server/store.mjs), [real and simulated adapters](server/fiber.mjs), [channel observations](server/network.mjs), [tests](test/). See [run and test instructions](README.md) for commands and example configuration.
 
 For independent live testing, use two distinct [fnn v0.10.1](https://github.com/nervosnetwork/fiber/releases/tag/v0.10.1) nodes with their own keys on CKB testnet and private loopback RPCs. Follow the [Fiber documentation](https://www.fiber.world/docs/) and [hold invoice guide](https://www.fiber.world/docs/build/hold-invoice). Fund with test tokens only. Connect the peers and open a single private native CKB channel with sponsor liquidity. Wait for both sides to report `ChannelReady`. Start in the README's locked mode to check identities and funding, then explicitly enable testnet actions. Repeat pickup and cancellation, checking both node statuses and balance changes. Never expose node controls. Operator infrastructure, credentials, private databases and live pickup codes are deliberately excluded; no hosted service is needed to run the code locally.
 

@@ -1,0 +1,40 @@
+{
+  "network": "CKB Fiber testnet",
+  "method": "Passenger requested boarding cancellation before pickup.",
+  "funding": "https://pudge.explorer.nervos.org/transaction/0x81a91a6495c79db0f2ecf01c150f8fa62ca83d82f82d045ddf04ef1b12fc6e33",
+  "held": {
+    "hash": "0x00a62a4d7552ea203f9f3a290e8fe353fad98d2d670c97e59671319eb74b9a19",
+    "invoiceStatus": "Received",
+    "paymentStatus": "Inflight",
+    "fee": "0x0",
+    "checkedAt": "2026-12-18T20:30:29.160Z"
+  },
+  "receipt": {
+    "hash": "0x00a62a4d7552ea203f9f3a290e8fe353fad98d2d670c97e59671319eb74b9a19",
+    "ref": "00a62a4d",
+    "stage": "cancelled",
+    "amount": "1",
+    "createdAt": "2026-12-18T20:30:25.821Z",
+    "expiresAt": "2026-12-18T20:32:26.004Z",
+    "updatedAt": "2026-12-18T20:30:32.355Z",
+    "invoiceStatus": "Cancelled",
+    "paymentStatus": "Failed",
+    "fee": null,
+    "expired": false,
+    "before": {
+      "sponsor": "39700000000",
+      "cafe": "300000000"
+    },
+    "deltas": {
+      "sponsor": "0",
+      "cafe": "0"
+    }
+  },
+  "final": {
+    "hash": "0x00a62a4d7552ea203f9f3a290e8fe353fad98d2d670c97e59671319eb74b9a19",
+    "invoiceStatus": "Cancelled",
+    "paymentStatus": "Failed",
+    "fee": "0x0",
+    "checkedAt": "2026-12-18T20:30:33.827Z"
+  }
+}

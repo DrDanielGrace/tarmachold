@@ -8,22 +8,55 @@ personal funds. If boarding starts first, the hold is cancelled and nobody pays.
 Built on Fiber Network (CKB) hold invoices. This repository is a hackathon demonstration,
 not a production system.
 
-**[Judge guide](JUDGES.md)** · [Try the browser walkthrough](https://hackathon.creativegrace.tech/tarmachold/) · [90-second demo + testnet proof](https://hackathon.creativegrace.tech/tarmachold/TarmacHold-demo.mp4) · [60-second testnet proof](https://hackathon.creativegrace.tech/tarmachold/TarmacHold-testnet.mp4) — both videos are deployed with the site
+**[Judge guide](JUDGES.md)**
 
-The public website is a **simulation**. Open the sponsor, passenger and cafe in separate tabs of the same browser profile. Approve once, open the passenger pass, claim, show the QR and use **Simulate cafe scan** or scan the image in the cafe tab. Try boarding cancellation on a new trip. Open a recent row for details. Simulated history stays on this browser, not on a shared server. The video and evidence files document separate real CKB testnet runs.
+[Try the passenger pass](https://hackathon.creativegrace.tech/tarmachold/) | [Cafe scanner](https://hackathon.creativegrace.tech/tarmachold/?view=cafe) | [60-second public testnet demo](https://hackathon.creativegrace.tech/tarmachold/TarmacHold-live.mp4) | [Paid receipt](https://hackathon.creativegrace.tech/tarmachold/?proof=0x4777cceb037ba9b0a79fc7db8ebfd3823ac97a9e37e874a05915dba80786c44c) | [Cancelled receipt](https://hackathon.creativegrace.tech/tarmachold/?proof=0x00a62a4d7552ea203f9f3a290e8fe353fad98d2d670c97e59671319eb74b9a19)
 
-## Run the demo (simulation, default)
+The public pass uses **real Fiber on CKB testnet**, not a simulation or mainnet. CG 218, the automatic demo sponsor, the people and the physical handoff are staged. No wallet, funds or credentials are needed. The 60-second video is a captioned sequence of public-site screenshots; the cafe decoded a QR image in a separate browser session, not a physical camera.
 
-Requires Node 20+. Browser tests also need a local Chrome installation.
+1. **Claim my pack** reserves 1 test CKB for up to two minutes. Look for `Received` at the cafe and `Inflight` at the sponsor. This is not payment.
+2. On one phone, choose **Release at counter** and confirm. Or open the cafe scanner on a second device and scan **Show pickup QR** at handoff. Anyone with the QR can release this payment. Never publish it.
+3. Open the full receipt. **Recheck both nodes** fetches fresh invoice and payment statuses through our server for that hash. Look for `Paid` / `Success` and the measured balance changes. Share the receipt, not the QR. This is server-reported evidence, not an independent cryptographic proof. The CKB explorer shows channel funding, not individual Fiber payments.
+4. For the other outcome, choose **New pass**, claim again, then **Boarding started — cancel**. `Cancelled` / `Failed` is the expected pair: nothing settled.
+
+Only one demo hold can run at once. The limits are four claims per network address and 24 globally per rolling hour, 100 claims lifetime for this demo database, including cancellations and failed attempts. If busy, wait for availability or inspect a linked receipt. If the nodes are down, claims stop; there is no simulation fallback. After two minutes the server requests cancellation and waits for confirmation; an uncertain network result may take longer.
+
+## End-to-end public testnet evidence
+
+Frozen captures of the two separate hosted runs above, measured on both real nodes:
+
+- **Paid pickup** [`4777cceb`](evidence/public-pickup.json): release key scanned once in a separate browser session — `Paid` / `Success`, sponsor **398 → 397** test CKB, cafe **2 → 3**, zero fee. Scanning the same QR image again produced **Already redeemed**; balances stayed at 397 / 3 — no second payment.
+- **Cancellation** [`00a62a4d`](evidence/public-cancellation.json): boarding cancellation before pickup — `Cancelled` / `Failed`, deltas exactly zero, sponsor/cafe unchanged at **397 / 3**.
+
+### Older private runs (pre-launch, loopback nodes)
+
+These three records predate the public gateway and were captured on the private two-node
+preview. They are kept for history; the public runs above are the current evidence:
+
+- `48dddcac`: wrong key rejected, then QR pickup paid 1 test CKB — sponsor 400 → 399, cafe 0 → 1. [JSON](evidence/testnet-pickup.json)
+- `075d7440`: boarding cancelled a separate hold; both balances unchanged at 399 / 1. [JSON](evidence/testnet-cancellation.json)
+- `29e62838`: dismissing the confirmation kept the hold; confirming moved 1 test CKB (399/1 → 398/2); scanning the same QR afterwards showed Already redeemed without a second payment. [JSON](evidence/testnet-counter.json)
+
+### Videos
+
+- **`TarmacHold-live.mp4` (current)** — 60-second captioned sequence of public-site screenshots from the hosted runs above.
+- `TarmacHold-testnet.mp4` (**older, private**) — 60-second captioned screenshots from the earlier private two-node preview.
+- `TarmacHold-demo.mp4` (**legacy**) — 90 seconds: the first 30s are the browser simulation walkthrough, then private testnet proof.
+
+## Local simulation (default, not the hosted build)
+
+The original hackathon walkthrough is a browser simulation with the same state machine.
+It is separate from the hosted testnet site:
 
 ```sh
+# Node 20+; browser tests also need a local Chrome installation
 npm ci
 npm run build
 npm start
 # open http://127.0.0.1:4180/tarmachold/
 ```
 
-Simulation mode is the default and is always explicit in the UI ("Simulation · no funds
+Simulation mode is the default locally and is always explicit in the UI ("Simulation · no funds
 move"). It replays the exact state machine of the real Fiber hold-invoice flow —
 approve → reserve → held → settle/cancel — with deterministic outcomes persisted in a
 local SQLite file, so refreshes and restarts resume where you left off. No real nodes are
@@ -46,15 +79,24 @@ steps) and a **Recent transactions** ledger: the last 8 real reservations for th
 mode — never invented rows. Rows open a read-only dialog with the payment hash and
 observed node states; release keys never appear anywhere in it.
 
+The static walkthrough build for plain hosting is separate again:
+
+```sh
+npm run build:public   # vite walkthrough build into dist-public/ (leaves dist/ intact)
+npm run test:public    # isolated preview + browser smoke of the static build
+```
+
 ## Tests and smoke evidence
 
 ```sh
 npm test                  # node:test state machine + mocked fiber contract tests
 node scripts/smoke.mjs    # playwright: desktop/mobile/reduced-motion flows, screenshots
+npm run test:live         # playwright smoke of the live passenger build against a fixture gateway
 ```
 
 Tests never touch real nodes or the network: the live adapter is exercised over loopback
-HTTP against in-process mock fnn nodes that assert exact v0.10.1 wire params.
+HTTP against in-process mock fnn nodes that assert exact v0.10.1 wire params, and the
+live smoke uses an isolated fixture, never the public payment service.
 
 ## Live mode (private, two-node testnet only)
 
@@ -114,8 +156,8 @@ TH_OTHER_PREVIEW=http://127.0.0.1:4180 TH_ENABLE_TESTNET=yes npm start
 # http://127.0.0.1:4181/tarmachold/
 ```
 
-Example ports only — use your own private loopback endpoints. This is how the frozen
-evidence was produced; it is not part of the public static site.
+Example ports only — use your own private loopback endpoints. This is how the older
+private evidence was produced. The hosted pass uses the restricted gateway instead.
 
 The three views are the same as simulation — sponsor desk (default), passenger pass
 (`?trip=…&view=passenger`), cafe counter (`?view=cafe`). On one screen you do not need
@@ -126,26 +168,14 @@ still works unchanged.
 
 Caveats: test CKB is worthless but transactions are genuine; run them deliberately, one
 at a time. Channel funding is on-chain, pickups move test CKB off-chain inside the
-channel — different records. Live evidence from the first real pickup and a hold
-cancellation is frozen in `evidence/testnet-pickup.json` and
-`evidence/testnet-cancellation.json`.
-
-[Watch the 60-second walkthrough](evidence/TarmacHold-testnet.mp4). This is a captioned
-sequence of screenshots from local browsers connected to the testnet nodes, not a
-continuous screen recording. The flight, roles and physical pickup are staged. The
-Fiber holds, payments and cancellation used real test CKB. No mainnet funds were used.
-
-- `48dddcac`: wrong key rejected, then QR pickup paid 1 test CKB.
-- `075d7440`: boarding cancelled a separate hold. Both balances were unchanged.
-- `29e62838`: dismissing the confirmation kept the hold. Confirming moved 1 test CKB;
-  scanning the same QR afterwards showed Already redeemed without a second payment.
-  See [both nodes' observations](evidence/testnet-counter.json). The QR is masked in the video.
+channel — different records.
 
 ## Limits — read before believing anything
 
-- **What is mocked:** in the default demo, the financial operations — nodes, invoices,
+- **What is mocked:** in the local default demo, the financial operations — nodes, invoices,
   channel and balances are simulated, while the interface and state machine are the
-  real ones. Mock values are labeled MOCK in the Fiber details panel.
+  real ones. Mock values are labeled MOCK in the Fiber details panel. The hosted public
+  pass is the opposite: real testnet nodes with no simulation fallback.
 - The sponsor/passenger/cafe views are a walkthrough convenience on a single-tenant
   local server, **not production authentication**. Anyone with the order link can act on it.
 - The release key lives in the passenger browser's sessionStorage. A copied pickup QR or a
@@ -153,28 +183,45 @@ Fiber holds, payments and cancellation used real test CKB. No mainnet funds were
   physical delivery.
 - No flight data feed adjudicates eligibility; CG 218 Lagos–Abuja is a fictional trip.
   Nothing here is airline compensation, insurance, or a waiver of passenger rights.
-- Real deployment needs: merchant Fiber endpoint operations, local currency settlement,
-  channel funding/liquidity, support, and legal review. None of that exists here.
+- Production would need merchant-operated endpoints, local currency settlement,
+  ongoing liquidity management, support, and legal review. The demo has one funded testnet channel.
 
-## Deployment
+## Hosted build and operator setup
 
-The public site is a fully static build — no server endpoints, no secrets, no
-backend of any kind:
+Node 20+, npm and Chrome for browser checks:
 
-```sh
-# Node 20+
-npm ci
-npm run build:public   # vite walkthrough build into dist-public/ (leaves dist/ intact)
-npm run test:public    # isolated preview + browser smoke of the static build
-```
+    npm ci
+    npm run build:live
+    npm test
+    npm run test:live
 
-Serve only `dist-public/` under `/tarmachold/` over HTTPS. The simulation runs
-entirely in the browser (exact TripService + SimFiber, persisted per browser
-profile in localStorage, coordinated across tabs with Web Locks). The real-testnet
-video is copied into the build as `TarmacHold-testnet.mp4`.
+Smoke tests use an isolated fixture, not the public payment service. Serve only `dist-live/` at `/tarmachold/` over HTTPS. Run exactly one `npm run start:live` process, with its own durable private `TH_DATA_DIR` outside the web tree and `TH_PORT` for the loopback listener. Configure `TH_PUBLIC_ORIGIN` (HTTPS origin without path), `TH_SPONSOR_RPC` and `TH_CAFE_RPC` (distinct private loopback HTTP nodes), `TH_SPONSOR_KEY` and `TH_CAFE_KEY` (compressed **public** node IDs, lowercase, no 0x, never private keys), `TH_CHANNEL_ID` (0x-prefixed private direct channel ID), and `TH_ENABLE_TESTNET=no` for initial checks. Set it to `yes` only for an intentionally funded, dedicated testnet demo. Do not share this channel with another writer. Disabled mode rejects new public writes; reconciliation and deadline cleanup continue for existing orders.
+
+Proxy only `/tarmachold/live/*` to this listener, preserving the full path. Force `Host: 127.0.0.1` and overwrite `X-TH-Client` with the actual peer IP, never a client-supplied header. Preserve the browser's Origin, disallow cross-origin access, cap request bodies at 1024 bytes, disable caching and avoid request-body logs. Do not proxy `/api`, expose the local operator server, or forward node RPCs. Receipts and balances are public. The gateway stores a salted digest of the address for rate limiting and clears expired digests at the next admission. Hold the same database across restarts to preserve caps and history.
+
+## Optional static simulation (not the hosted build)
+
+The legacy public walkthrough site is a fully static build — no server endpoints, no
+secrets, no backend of any kind. Serve only `dist-public/` under `/tarmachold/` over
+HTTPS. The simulation runs entirely in the browser (exact TripService + SimFiber,
+persisted per browser profile in localStorage, coordinated across tabs with Web Locks).
 
 ## Development
 
 `npm run dev` starts Vite dev mode; it proxies `/tarmachold/api` to the node server, so run
-`npm start` alongside it. The local node server is `npm run build && npm start`; the public
-site is the static `npm run build:public` output.
+`npm start` alongside it. The local simulation server is `npm run build && npm start`;
+the hosted build is `npm run build:live` into `dist-live/`; the legacy static walkthrough
+is `npm run build:public` into `dist-public/`.
+
+## Source map
+
+- [`src/live.js`](src/live.js) — hosted passenger pass, cafe view and public receipt UI
+- [`src/counter.js`](src/counter.js) — cafe QR scanner (camera + image upload)
+- [`src/flight.js`](src/flight.js) — shared boarding-pass flight artwork
+- [`public.mjs`](public.mjs) — restricted public gateway entrypoint
+- [`server/public.mjs`](server/public.mjs) — public claim/settle/cancel/receipt/check endpoints, rate limits, caps
+- [`server/service.mjs`](server/service.mjs) — hold-invoice order state machine
+- [`server/store.mjs`](server/store.mjs) — SQLite persistence
+- [`server/fiber.mjs`](server/fiber.mjs) — real and simulated Fiber adapters
+- [`server/network.mjs`](server/network.mjs) — node/channel observation and readiness
+- Legacy walkthrough UI: `src/main.js`, `src/walkthrough.js`, `server.mjs`; tests in `test/`.
