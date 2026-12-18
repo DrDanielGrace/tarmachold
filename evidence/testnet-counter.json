@@ -1,0 +1,102 @@
+{
+  "mode": "Fiber CKB testnet",
+  "funding": "https://pudge.explorer.nervos.org/transaction/0x81a91a6495c79db0f2ecf01c150f8fa62ca83d82f82d045ddf04ef1b12fc6e33",
+  "channelId": "0x13adca1075b6cbf97ad3fab43fb8c514a9561f6ed43617178046efa56c8a5bb1",
+  "units": "shannons",
+  "records": [
+    {
+      "event": "before claim",
+      "time": "2026-12-18T14:46:04.794Z",
+      "sponsor": {
+        "local": "39900000000",
+        "offered": "0",
+        "received": "0"
+      },
+      "cafe": {
+        "local": "100000000",
+        "offered": "0",
+        "received": "0"
+      }
+    },
+    {
+      "event": "held",
+      "time": "2026-12-18T14:46:19.301Z",
+      "order": "29e62838",
+      "hash": "0xa423c16f93093a5515d7e85da3674baa48c4fb6668cb4b9d55123ad525c658f3",
+      "app": "held",
+      "invoice": "Received",
+      "payment": "Inflight",
+      "fee": "0x0",
+      "sponsor": {
+        "local": "39900000000",
+        "offered": "100000000",
+        "received": "0"
+      },
+      "cafe": {
+        "local": "100000000",
+        "offered": "0",
+        "received": "100000000"
+      }
+    },
+    {
+      "event": "confirmation dismissed; no settle request",
+      "time": "2026-12-18T14:46:24.186Z",
+      "order": "29e62838",
+      "hash": "0xa423c16f93093a5515d7e85da3674baa48c4fb6668cb4b9d55123ad525c658f3",
+      "app": "held",
+      "invoice": "Received",
+      "payment": "Inflight",
+      "fee": "0x0",
+      "sponsor": {
+        "local": "39900000000",
+        "offered": "100000000",
+        "received": "0"
+      },
+      "cafe": {
+        "local": "100000000",
+        "offered": "0",
+        "received": "100000000"
+      }
+    },
+    {
+      "event": "passenger confirmed Release at counter",
+      "time": "2026-12-18T14:46:31.754Z",
+      "order": "29e62838",
+      "hash": "0xa423c16f93093a5515d7e85da3674baa48c4fb6668cb4b9d55123ad525c658f3",
+      "app": "paid",
+      "invoice": "Paid",
+      "payment": "Success",
+      "fee": "0x0",
+      "sponsor": {
+        "local": "39800000000",
+        "offered": "0",
+        "received": "0"
+      },
+      "cafe": {
+        "local": "200000000",
+        "offered": "0",
+        "received": "0"
+      }
+    },
+    {
+      "event": "same QR scanned at cafe; Already redeemed warning",
+      "time": "2026-12-18T14:46:34.538Z",
+      "order": "29e62838",
+      "hash": "0xa423c16f93093a5515d7e85da3674baa48c4fb6668cb4b9d55123ad525c658f3",
+      "app": "paid",
+      "invoice": "Paid",
+      "payment": "Success",
+      "fee": "0x0",
+      "sponsor": {
+        "local": "39800000000",
+        "offered": "0",
+        "received": "0"
+      },
+      "cafe": {
+        "local": "200000000",
+        "offered": "0",
+        "received": "0"
+      }
+    }
+  ]
+}

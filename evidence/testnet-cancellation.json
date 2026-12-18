@@ -1,0 +1,73 @@
+{
+  "mode": "Fiber CKB testnet",
+  "funding": "https://pudge.explorer.nervos.org/transaction/0x81a91a6495c79db0f2ecf01c150f8fa62ca83d82f82d045ddf04ef1b12fc6e33",
+  "records": [
+    {
+      "event": "held before boarding",
+      "time": "2026-12-18T14:19:41.676Z",
+      "order": "075d7440",
+      "hash": "0x69d8836a35d02831db289293dbdcef81330b85f8bbe8facb4cbed757f5cf6701",
+      "app": "held",
+      "invoice": "Received",
+      "payment": "Inflight",
+      "fee": "0x0",
+      "sponsor": {
+        "channelId": "0x13adca1075b6cbf97ad3fab43fb8c514a9561f6ed43617178046efa56c8a5bb1",
+        "local": "39900000000",
+        "offered": "100000000",
+        "received": "0"
+      },
+      "cafe": {
+        "channelId": "0x13adca1075b6cbf97ad3fab43fb8c514a9561f6ed43617178046efa56c8a5bb1",
+        "local": "100000000",
+        "offered": "0",
+        "received": "100000000"
+      }
+    },
+    {
+      "event": "cafe node rejected wrong key",
+      "time": "2026-12-18T14:19:43.952Z",
+      "order": "075d7440",
+      "hash": "0x69d8836a35d02831db289293dbdcef81330b85f8bbe8facb4cbed757f5cf6701",
+      "app": "held",
+      "invoice": "Received",
+      "payment": "Inflight",
+      "fee": "0x0",
+      "sponsor": {
+        "channelId": "0x13adca1075b6cbf97ad3fab43fb8c514a9561f6ed43617178046efa56c8a5bb1",
+        "local": "39900000000",
+        "offered": "100000000",
+        "received": "0"
+      },
+      "cafe": {
+        "channelId": "0x13adca1075b6cbf97ad3fab43fb8c514a9561f6ed43617178046efa56c8a5bb1",
+        "local": "100000000",
+        "offered": "0",
+        "received": "100000000"
+      }
+    },
+    {
+      "event": "boarding cancellation",
+      "time": "2026-12-18T14:19:51.228Z",
+      "order": "075d7440",
+      "hash": "0x69d8836a35d02831db289293dbdcef81330b85f8bbe8facb4cbed757f5cf6701",
+      "app": "cancelled",
+      "invoice": "Cancelled",
+      "payment": "Failed",
+      "reason": "InvoiceCancelled",
+      "fee": "0x0",
+      "sponsor": {
+        "channelId": "0x13adca1075b6cbf97ad3fab43fb8c514a9561f6ed43617178046efa56c8a5bb1",
+        "local": "39900000000",
+        "offered": "0",
+        "received": "0"
+      },
+      "cafe": {
+        "channelId": "0x13adca1075b6cbf97ad3fab43fb8c514a9561f6ed43617178046efa56c8a5bb1",
+        "local": "100000000",
+        "offered": "0",
+        "received": "0"
+      }
+    }
+  ]
+}
