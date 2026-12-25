@@ -1,5 +1,7 @@
 # TarmacHold
 
+![OSS Club · Winter ’27](./oss-club-light.svg)
+
 **Flight delayed? Coffee’s covered.**
 
 Imagine I’m flying from Lagos to Abuja. My flight is over two hours late, so the airline offers me coffee and puff-puff. Just as I get to the café, they start boarding.
